@@ -1,0 +1,269 @@
+openapi: 3.1.0
+info:
+  title: Campus wayfinding route contract
+  version: 1.0.0
+  summary: Walking routes between two places on a campus.
+  description: >-
+    The contract the campus wayfinding app depends on. The Statamic add-on
+    `aether-campus-wayfinding` implements it; any other backend may. See
+    CONTRACT.md for where each part was read from. `info.version` versions this
+    document; no answer carries it.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: '{routeBase}'
+    variables:
+      routeBase:
+        default: https://example.org/!/aether-campus-wayfinding
+        description: >-
+          The address the `route` path hangs from. The add-on serves it under
+          the site's address plus `/!/aether-campus-wayfinding`, where `!` is
+          the host's configurable action prefix.
+security: []
+paths:
+  /route:
+    get:
+      operationId: getRoute
+      summary: Plan a walking route between two places.
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: The id of the start place. Surrounding space is ignored.
+          schema:
+            type: string
+            minLength: 1
+        - name: to
+          in: query
+          required: true
+          description: The id of the destination place. Surrounding space is ignored.
+          schema:
+            type: string
+            minLength: 1
+        - name: step_free
+          in: query
+          required: false
+          description: >-
+            `1`, `true`, `on` and `yes` ask for a route without steps. Any other
+            value, or none, does not.
+          schema:
+            type: string
+            examples:
+              - '1'
+      responses:
+        '200':
+          description: A route.
+          headers:
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteAnswer'
+        '404':
+          description: >-
+            No route. `reason` is `no_route` or `no_step_free_route`.
+          headers:
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+        '422':
+          description: >-
+            The request cannot be routed. `reason` is `invalid_request`,
+            `same_place`, `unknown_place` or `no_coordinate`.
+          headers:
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+        '429':
+          description: >-
+            Too many requests from one address. `reason` is `rate_limited`. Wait
+            `Retry-After` seconds before asking again.
+          headers:
+            Retry-After:
+              description: Seconds until a request is accepted again.
+              schema:
+                type: integer
+                minimum: 0
+            X-RateLimit-Reset:
+              description: The Unix time at which a request is accepted again.
+              schema:
+                type: integer
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+        '503':
+          description: >-
+            The site has no usable walkways. `reason` is `unavailable`. A server
+            may also answer `503` with another body, such as during maintenance.
+          headers:
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+components:
+  headers:
+    RateLimitLimit:
+      description: Requests one address may make a minute.
+      schema:
+        type: integer
+    RateLimitRemaining:
+      description: Requests left in the current minute.
+      schema:
+        type: integer
+        minimum: 0
+  schemas:
+    RouteAnswer:
+      type: object
+      required: [status, route]
+      properties:
+        status:
+          const: ok
+        route:
+          $ref: '#/components/schemas/Route'
+    Route:
+      type: object
+      required: [from, to, step_free, distance, duration, summary, geometry, steps, notes]
+      properties:
+        from:
+          $ref: '#/components/schemas/RouteEnd'
+        to:
+          $ref: '#/components/schemas/RouteEnd'
+        step_free:
+          type: boolean
+          description: >-
+            Whether the route was planned without steps. An end may still not
+            be step-free; `notes` says so.
+        distance:
+          type: integer
+          minimum: 0
+          description: Meters.
+        duration:
+          type: integer
+          minimum: 0
+          description: Estimated walking time in seconds.
+        summary:
+          type: string
+          description: The distance and time as one line for a person.
+        geometry:
+          $ref: '#/components/schemas/LineString'
+        steps:
+          type: array
+          description: What to do, in order.
+          items:
+            $ref: '#/components/schemas/Step'
+        notes:
+          type: array
+          description: What to know before setting out. May be empty.
+          items:
+            type: string
+    RouteEnd:
+      type: object
+      required: [id, title, entrance, arrival, lat, lng]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        entrance:
+          type: [string, 'null']
+          description: The label of the building entrance used, when it has one.
+        arrival:
+          type: [string, 'null']
+          description: The entrance's arrival description.
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+    LineString:
+      type: object
+      required: [type, coordinates]
+      properties:
+        type:
+          const: LineString
+        coordinates:
+          type: array
+          description: >-
+            Positions from start to destination. GeoJSON requires at least two;
+            the add-on can return one when both ends are the same walkway point
+            (UAMS-Web/aether-campus-wayfinding#69), so a client accepts one.
+          minItems: 1
+          items:
+            type: array
+            description: Longitude, then latitude.
+            prefixItems:
+              - type: number
+                minimum: -180
+                maximum: 180
+              - type: number
+                minimum: -90
+                maximum: 90
+            items: false
+            minItems: 2
+            maxItems: 2
+    Step:
+      type: object
+      required: [instruction, meters]
+      properties:
+        instruction:
+          type: string
+          description: A sentence for a person, complete without a map.
+        meters:
+          type: integer
+          minimum: 0
+          description: >-
+            The distance the step covers. The steps add up to the route's
+            `distance`.
+    Failure:
+      type: object
+      required: [status, reason, message, directory_url]
+      properties:
+        status:
+          const: failed
+        reason:
+          type: string
+          description: >-
+            A code a client can branch on. A client treats one it does not know
+            as a failure and shows `message`.
+          examples:
+            - invalid_request
+            - same_place
+            - unknown_place
+            - no_coordinate
+            - no_route
+            - no_step_free_route
+            - unavailable
+            - rate_limited
+        message:
+          type: string
+          description: A sentence for a person.
+        directory_url:
+          type: [string, 'null']
+          format: uri-reference
+          description: The site's place directory page, if it has one.
