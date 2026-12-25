@@ -1,0 +1,59 @@
+name: JavaScript quality
+
+# Copy once to .github/workflows/javascript-quality.yml. The sync never writes it, so an
+# existing workflow is never overwritten. One job runs every check, cheapest first, and each
+# step runs even when an earlier one failed, so one push reports every failure.
+#
+# Gated on RUN_REMOTE_CI like the rest of CI: `if: vars.RUN_REMOTE_CI != 'false'` skips the job
+# in a private repository that sets the variable to `false`; a public repository, where it is
+# unset, runs it. A skipped job is not a passing run.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: javascript-quality-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  javascript-quality:
+    name: JavaScript quality
+    if: vars.RUN_REMOTE_CI != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Formatting
+        run: npm run test:format
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: npm run lint
+      - name: Types
+        if: ${{ !cancelled() }}
+        run: npm run types
+      - name: Unused code and dependencies
+        if: ${{ !cancelled() }}
+        run: npm run unused
+      - name: Package publishing rules
+        if: ${{ !cancelled() }}
+        run: npm run publint
+      - name: Size budget
+        if: ${{ !cancelled() }}
+        run: npm run size
+      - name: Licenses
+        if: ${{ !cancelled() }}
+        run: npm run licenses
+      - name: Vulnerabilities
+        if: ${{ !cancelled() }}
+        run: npm run audit

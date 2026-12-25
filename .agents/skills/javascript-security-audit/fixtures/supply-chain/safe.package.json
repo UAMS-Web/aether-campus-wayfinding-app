@@ -1,0 +1,11 @@
+{
+  "name": "@example/safe-supply-chain",
+  "version": "1.0.0",
+  "description": "Safe: the supply-chain finder reports nothing here. No lifecycle script, no dependency from outside the registry, a permissive license, a files allowlist, and a committed lockfile that matches this manifest (safe.package-lock.json stands in for package-lock.json). Named safe.package.json so dependency scanners do not read it as a manifest.",
+  "license": "MIT",
+  "type": "module",
+  "files": ["src"],
+  "scripts": {
+    "test": "node --test"
+  }
+}

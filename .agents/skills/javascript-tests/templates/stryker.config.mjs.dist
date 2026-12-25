@@ -1,0 +1,22 @@
+// Stryker: mutation testing over the unit suite (the javascript-tests skill).
+// Copy to stryker.config.mjs.
+// cspell:ignore vitest
+//
+// A surviving mutant is a test that would not notice the code changing. Each survivor is
+// killed, deleted or annotated with its reason; `break` fails the run on any survivor left.
+
+/** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
+export default {
+    testRunner: 'vitest',
+    vitest: { configFile: 'vitest.config.js' },
+    // The unit suite is the only suite Stryker runs, so browser glue it cannot load is left
+    // out here exactly as in vitest.config.js's coverage `exclude`, with the same spec named.
+    mutate: [
+        'src/**/*.js',
+        '!src/host.js', // tests/browser/example.spec.js
+    ],
+    coverageAnalysis: 'perTest',
+    reporters: ['clear-text', 'progress', 'json'],
+    jsonReporter: { fileName: 'reports/mutation/mutation.json' },
+    thresholds: { high: 100, low: 100, break: 100 },
+}

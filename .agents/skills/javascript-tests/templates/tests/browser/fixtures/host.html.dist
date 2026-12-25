@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- The host page (the javascript-tests skill). Served from the first origin; it frames
+     frame.html from the second, so a message crosses origins as it does on a real site.
+     Replace the script with the package's own entry point. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>host</title></head>
+<body>
+<iframe id="frame" title="framed page" style="width: 400px; height: 150px; border: 0"></iframe>
+<script type="module">
+    import { attach } from '/src/host.js'
+
+    // frameOrigin is where the frame is served from; accept is the origin the host is told to
+    // trust (frameOrigin unless the test says otherwise). window.seen counts every message that
+    // arrived, so a test can wait for one before asserting that it changed nothing.
+    const params = new URL(location.href).searchParams
+    const frameOrigin = params.get('frameOrigin')
+    const frame = document.getElementById('frame')
+    window.seen = 0
+    window.addEventListener('message', () => { window.seen += 1 })
+    attach(frame, { origin: params.get('accept') ?? frameOrigin })
+    frame.src = `${frameOrigin}/tests/browser/fixtures/frame.html`
+</script>
+</body>
+</html>

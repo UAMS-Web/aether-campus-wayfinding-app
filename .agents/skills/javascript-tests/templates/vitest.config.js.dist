@@ -1,0 +1,40 @@
+// Vitest: the unit suite (the javascript-tests skill). Copy to vitest.config.js.
+// cspell:ignore vitest
+//
+// The unit suite runs in Node, with no browser and no DOM, so it is fast and runs anywhere.
+// Code that needs a real page, a frame or layout is tested by Playwright under tests/browser/,
+// which this config keeps out of the unit run.
+
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+    test: {
+        include: ['tests/unit/**/*.test.js'],
+        environment: 'node',
+        // A run that finds no test file fails, and so does a test that makes no assertion:
+        // both would otherwise read as a pass. (A `.resolves` or `.rejects` left without
+        // `await` already fails on Vitest 5 without configuration.)
+        passWithNoTests: false,
+        expect: { requireAssertions: true },
+        coverage: {
+            provider: 'v8',
+            include: ['src/**/*.js'],
+            // Browser glue the unit suite cannot load (it needs a window, a frame or layout).
+            // Each entry names the browser spec that covers it; keep these files thin and the
+            // logic they call in modules the unit suite covers. stryker.config.mjs lists the same.
+            exclude: [
+                'src/host.js', // tests/browser/example.spec.js
+            ],
+            reporter: ['text', 'json-summary'],
+            // The stated threshold. A repository that lowers one records the reason on the line
+            // and the ticket that raises it again. Coverage says a line ran, not that a test would
+            // notice it changing: the mutation run is the bar (see the skill).
+            thresholds: {
+                lines: 100,
+                branches: 100,
+                functions: 100,
+                statements: 100,
+            },
+        },
+    },
+})

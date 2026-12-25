@@ -1,0 +1,57 @@
+{
+    "name": "PLACEHOLDER-package-name",
+    "version": "0.0.0",
+    "license": "PLACEHOLDER-license",
+    "type": "module",
+    "engines": {
+        "node": ">=22.13"
+    },
+    "browserslist": [
+        "last 2 Chrome versions",
+        "last 2 Firefox versions",
+        "last 2 Safari versions",
+        "last 2 Edge versions"
+    ],
+    "main": "./src/index.js",
+    "exports": {
+        ".": "./src/index.js"
+    },
+    "files": [
+        "src"
+    ],
+    "scripts": {
+        "format": "prettier --write .",
+        "test:format": "prettier --check .",
+        "lint": "eslint .",
+        "refactor": "eslint --fix .",
+        "codemod": "jscodeshift --extensions=js --parser=babel",
+        "types": "tsc --project tsconfig.json",
+        "audit": "npm audit --omit=dev --audit-level=moderate && npm audit --audit-level=high",
+        "publint": "publint --strict",
+        "unused": "knip",
+        "size": "size-limit",
+        "licenses": "license-checker-rseidelsohn --production --excludePrivatePackages --onlyAllow \"MIT;ISC;BSD-2-Clause;BSD-3-Clause;0BSD;Apache-2.0\""
+    },
+    "size-limit": [
+        {
+            "path": "src/index.js",
+            "limit": "5 kB"
+        }
+    ],
+    "devDependencies": {
+        "@eslint/js": "^10.0.1",
+        "@size-limit/file": "^14.3.0",
+        "eslint": "^10.17.0",
+        "eslint-plugin-compat": "^7.0.2",
+        "eslint-plugin-unicorn": "^80.0.0",
+        "globals": "^17.15.0",
+        "jscodeshift": "^17.4.1",
+        "knip": "^6.55.0",
+        "license-checker-rseidelsohn": "^4.4.2",
+        "prettier": "^3.10.2",
+        "publint": "^0.3.25",
+        "size-limit": "^14.3.0",
+        "typescript": "~6.0.3",
+        "typescript-eslint": "^8.75.0"
+    }
+}
