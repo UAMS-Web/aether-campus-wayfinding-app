@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 121">
+<defs>
+<g id="tree"><ellipse cy="-34" rx="14" ry="33" fill="currentColor"/><path d="M0 4V-48m0 23-7-10m7 19 7-11" stroke="#144b40" stroke-width="2" fill="none"/></g>
+<g id="window" fill="#20564c"><path d="M0 0v-14a5 5 0 0 1 10 0V0Z"/></g>
+</defs>
+<circle cx="312" cy="33" r="32" fill="#ffbb6a"/>
+<path d="M0 77Q80 10 180 60T400 44V121H0" fill="#9ac6ae"/>
+<path d="M0 78Q104 30 234 75T400 55V121H0" fill="#599580"/>
+<path fill="#f5d8a2" d="M181 50h144v43H181z"/>
+<path fill="#285649" d="M175 52l14-17h124l18 17z"/>
+<path fill="#fff3ce" d="M218 90V42l34-22 35 22v48"/>
+<path d="M212 44l40-25 41 25Z" fill="#c67645"/>
+<path stroke="#f6dfaf" stroke-width="4" d="M214 47h77"/>
+<circle cx="252" cy="35" r="5" fill="#fff3ce"/>
+<path fill="#144b40" d="M242 90V68a10 10 0 0 1 20 0v22"/>
+<use href="#window" x="193" y="79"/><use href="#window" x="224" y="79"/><use href="#window" x="271" y="79"/><use href="#window" x="302" y="79"/>
+<path d="M0 84Q120 100 252 86L400 81V121H0" fill="#8ab467"/>
+<path d="M245 86Q151 96 85 121H191Q171 107 261 86" fill="#fff2cf"/>
+<g color="#448365"><use href="#tree" x="144" y="88"/><use href="#tree" x="337" y="90"/><use href="#tree" x="51" y="91"/></g>
+<g color="#20634d"><use href="#tree" transform="translate(104 99) scale(1.28)"/><use href="#tree" transform="translate(366 95) scale(1.25)"/></g>
+<path fill="#124c41" d="M0 65Q33 54 46 89Q76 70 87 99Q109 89 124 111L94 121H0M400 65Q381 58 372 93Q339 71 323 101Q291 82 278 110Q240 94 221 121H400"/>
+</svg>

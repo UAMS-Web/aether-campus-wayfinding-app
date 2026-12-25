@@ -1,0 +1,21 @@
+{
+  "name": "aether-walk",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "node build.js",
+    "sync": "npm run build && cap sync",
+    "test:ui": "npm run build && node --test test/ui.js"
+  },
+  "dependencies": {
+    "@aether/wayfinding": "file:../../packages/engine",
+    "@capacitor/android": "8.7.2",
+    "@capacitor/core": "8.7.2",
+    "@capacitor/ios": "8.7.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.2",
+    "playwright-core": "1.66.1"
+  }
+}
