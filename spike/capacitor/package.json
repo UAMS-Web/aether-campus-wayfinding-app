@@ -1,0 +1,17 @@
+{
+  "name": "wayfinding-shell-spike",
+  "private": true,
+  "license": "MIT",
+  "description": "Throwaway spike: Capacitor shell, QR scan, location and beacon ranging.",
+  "dependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/barcode-scanner": "3.2.0",
+    "@capacitor/core": "8.7.2",
+    "@capacitor/geolocation": "8.2.7",
+    "@capacitor/ios": "8.7.2",
+    "@capgo/capacitor-ibeacon": "8.1.53"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.2"
+  }
+}
