@@ -1,0 +1,47 @@
+# Safe: the actions finder reports nothing here. Pull-request code runs with a
+# read-only token and no secrets; the title reaches the shell through env and a
+# quoted variable; publishing runs only on a tag push, with provenance.
+# A fixture, not a workflow: it sits outside .github/workflows/ and never runs.
+name: Build and publish
+
+on:
+  pull_request:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - run: echo "Building $TITLE"
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - run: npm publish --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

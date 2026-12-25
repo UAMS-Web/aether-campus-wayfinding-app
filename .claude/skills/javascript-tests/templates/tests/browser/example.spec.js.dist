@@ -1,0 +1,33 @@
+// A browser test (the javascript-tests skill): a host page frames a page from another
+// origin, and the test checks what a person would see, the frame's rendered height.
+
+import { expect, test } from '@playwright/test'
+
+const FRAME_ORIGIN = 'http://127.0.0.1:4174'
+
+test('sizes the frame to the height its page reports', async ({ page }) => {
+    await page.goto(`/tests/browser/fixtures/host.html?frameOrigin=${encodeURIComponent(FRAME_ORIGIN)}`)
+
+    await expect(page.locator('#frame')).toHaveCSS('height', '600px')
+})
+
+test('ignores a message from an origin it was not told to trust', async ({ page }) => {
+    const trusted = 'http://127.0.0.1:4175'
+    await page.goto(`/tests/browser/fixtures/host.html?frameOrigin=${encodeURIComponent(FRAME_ORIGIN)}&accept=${encodeURIComponent(trusted)}`)
+
+    // Wait until the frame's message has arrived. An assertion that the height did NOT change,
+    // made before then, races the message and can pass whatever the code does.
+    await expect.poll(() => page.evaluate(() => window.seen)).toBeGreaterThan(0)
+    await expect(page.locator('#frame')).toHaveCSS('height', '150px')
+})
+
+test('ignores a message from a trusted origin that is not the framed page', async ({ page }) => {
+    const host = 'http://127.0.0.1:4173'
+    await page.goto(`/tests/browser/fixtures/host.html?frameOrigin=${encodeURIComponent(FRAME_ORIGIN)}&accept=${encodeURIComponent(host)}`)
+    // The host page posts to itself: the origin is the trusted one, the sender is not the frame.
+    await page.evaluate(() => window.postMessage({ type: 'resize', height: 900 }, '*'))
+
+    // Two messages: the frame's (rejected by its origin) and the host page's own.
+    await expect.poll(() => page.evaluate(() => window.seen)).toBeGreaterThan(1)
+    await expect(page.locator('#frame')).toHaveCSS('height', '150px')
+})

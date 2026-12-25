@@ -1,0 +1,12 @@
+<!doctype html>
+<!-- The framed page (the javascript-tests skill). Served from the second origin. It reports
+     its height to the parent, which is the behavior the browser suite checks. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>frame</title></head>
+<body style="margin: 0">
+<div style="height: 600px">content</div>
+<script>
+    parent.postMessage({ type: 'resize', height: document.documentElement.scrollHeight }, '*')
+</script>
+</body>
+</html>

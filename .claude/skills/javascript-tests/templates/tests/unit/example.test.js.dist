@@ -1,0 +1,29 @@
+// A unit test (the javascript-tests skill): Node, no DOM. test.each carries the cases as rows,
+// so a missing boundary is a missing row a reader can see.
+// cspell:ignore vitest
+
+import { describe, expect, test } from 'vitest'
+
+import { heightFor } from '../../src/height.js'
+
+describe('heightFor', () => {
+    test.each([
+        { height: 300, expected: 300 },
+        { height: 0, expected: 0 },
+        { height: 10_000, expected: 5_000 },
+        { height: 5_000, expected: 5_000 },
+    ])('returns $expected for a reported height of $height', ({ height, expected }) => {
+        expect(heightFor({ type: 'resize', height }, { max: 5_000 })).toBe(expected)
+    })
+
+    test.each([
+        ['a message of another type', { type: 'scroll', height: 300 }],
+        ['a negative height', { type: 'resize', height: -1 }],
+        ['a height that is not a number', { type: 'resize', height: '300' }],
+        ['a height that is not finite', { type: 'resize', height: Number.POSITIVE_INFINITY }],
+        ['no message', null],
+        ['an undefined message', undefined],
+    ])('returns null for %s', (_name, message) => {
+        expect(heightFor(message, { max: 5_000 })).toBeNull()
+    })
+})

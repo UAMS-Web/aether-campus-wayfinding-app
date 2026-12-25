@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+package-lock.json
+# Synced files are checked by their source, not reformatted here.
+.claude/
+.agents/
+.cursor/
+AGENTS.md
+CONTRIBUTING.md
+.github/pull_request_template.md
+.github/ISSUE_TEMPLATE/

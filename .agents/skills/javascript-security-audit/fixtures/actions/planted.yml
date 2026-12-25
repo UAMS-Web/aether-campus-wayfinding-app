@@ -1,0 +1,24 @@
+# Planted: the actions finder reports the pull_request_target checkout of the
+# head, the title interpolated into a shell, the write-all token, the action
+# pinned to a branch, and the publish token in a job that runs pull-request code.
+# A fixture, not a workflow: it sits outside .github/workflows/ and never runs.
+name: Publish
+
+on:
+  pull_request_target:
+    types: [opened, synchronize]
+
+permissions: write-all
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@main
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: echo "Building ${{ github.event.pull_request.title }}"
+      - run: npm install && npm run build
+      - run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
