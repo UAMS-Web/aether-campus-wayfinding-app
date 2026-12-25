@@ -1,6 +1,6 @@
 # Capacitor shell spike
 
-Throwaway code for issue #4. It is one screen with a button for each thing to test: scan a QR code, read the location, and range an iBeacon. Results and measurements are in [docs/DECISIONS.md](../../docs/DECISIONS.md).
+Throwaway code for the framework spike (issues #4, #6 and #7). It is one screen with a button for each thing to test: scan a QR code, read the location, and range an iBeacon. Results and measurements are in [docs/DECISIONS.md](../../docs/DECISIONS.md).
 
 ## Needed
 

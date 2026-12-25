@@ -2,7 +2,7 @@
 
 ## Framework spike (issue #4)
 
-**Status on 2026-12-25: not finished. No framework is named yet.** Capacitor is the candidate under test. Its Android build works; nothing has run on a phone, no beacon has been ranged and there is no iOS build.
+**Status on 2026-12-25: the Android build is done (issue #4). No framework is named yet.** Capacitor is the candidate under test. Nothing has run on a phone, no beacon has been ranged and there is no iOS build.
 
 Issue #2 chose a cross-platform shell that uses web technology, bundled into the app.
 
@@ -39,21 +39,28 @@ Android debug build on Windows, with JDK 21, Gradle 8.14.3, Android Gradle plugi
 - `zipalign -c -P 16 -v 4` reports `Verification successful`.
 - Every native library for `arm64-v8a` and `x86_64` has `LOAD` segments aligned to 16 KB. `libbarhopper_v3.so`, from the barcode scanner, is aligned to 4 KB for the 32-bit `armeabi-v7a` and `x86`; the 16 KB requirement applies to 64-bit devices.
 
-### Store requirements
+### Android store requirements
 
-| Requirement | Result |
-| --- | --- |
-| Android target API 36 | Met by the Android build. |
-| 16 KB memory pages | Met by the Android build for 64-bit, by static check. Not run on a 16 KB device or emulator. |
-| Android permissions | Camera, location and Bluetooth are declared. No background location. Runtime prompts not yet seen on a phone. |
-| iOS 26 SDK (Xcode 26 or later) | **Not met.** No iOS build: it needs a Mac or a macOS runner. |
-| iOS usage descriptions | Camera, location and Bluetooth texts are in `Info.plist`. Not checked in a build. |
-| Apple guideline 4.2, minimum functionality | Not reviewed. The text asks for features "that elevate it beyond a repackaged website". Camera, location and beacon features are the kind of thing that does, but this test screen is not a product to judge. |
+The APK is `android/app/build/outputs/apk/debug/app-debug.apk`, from `./gradlew assembleDebug`.
+
+| Requirement | Result | Shown by |
+| --- | --- | --- |
+| Target API 36 | Met. | `aapt2 dump badging <apk>` reports `targetSdkVersion:'36'`; set in `android/variables.gradle`. |
+| 16 KB memory pages | Met for 64-bit, by static check. Not run on a 16 KB device or emulator. | `zipalign -c -P 16 -v 4 <apk>` reports `Verification successful`; the ELF program headers of each `.so` in the APK give the `LOAD` alignment. |
+| Camera permission | Met: declared. | `aapt2 dump badging <apk>` lists `android.permission.CAMERA`. |
+| Location permission | Met: declared. No background location. | The same command lists `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION`; `android/app/src/main/AndroidManifest.xml` removes `ACCESS_BACKGROUND_LOCATION`. |
+| Bluetooth permissions | Met: declared. | The same command lists `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT`, and `BLUETOOTH` and `BLUETOOTH_ADMIN` up to API 30. |
+
+Android has no permission description text in the manifest; the system writes the runtime prompt. No prompt has been seen on a phone.
+
+### Apple requirements
+
+Not checked in a build; that is issue #6. `Info.plist` already has camera, location and Bluetooth usage descriptions. The minimum-functionality guideline is checked in issue #8.
 
 Sources, read on 2026-12-25: [Capacitor 9 upgrade guide](https://capacitorjs.com/docs/updating/9-0), [Google Play target API level](https://developer.android.com/google/play/requirements/target-sdk), [16 KB page sizes](https://developer.android.com/guide/practices/page-sizes), [Apple upcoming requirements](https://developer.apple.com/news/upcoming-requirements/), [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/).
 
 ### Still open
 
-- Run both shells on a real iPhone and a real Android phone: QR scan, location and one ranged beacon, with device models and operating system versions.
-- Build the iOS shell with Xcode 26 or later on a Mac.
-- Name the framework from those results, then file the ticket for the first engine package slice.
+- Issue #6: build the iOS shell with Xcode 26 or later on a Mac.
+- Issue #7: run both shells on a real iPhone and a real Android phone and range a beacon.
+- Issue #8: name the framework from those results and file the first engine package ticket.
