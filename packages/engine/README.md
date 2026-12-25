@@ -16,3 +16,7 @@ guide.back()
 Supply an absolute route endpoint and a function accepting a URL and fetch options that returns a Response. The default is fetch. Pass an optional AbortSignal as the second argument to route. See the [offline example](../../examples/walk/src/campus.js) for local responses.
 
 Display both entrance details and notes even on step-free walks. RouteError carries reason and message. Unreadable responses produce the unreachable reason. The guide exposes index (zero-based), step and finished (true at the final instruction). Next and back stay within the list.
+
+## Versioned server
+
+Use `createServerEngine({base})` with an HTTPS action base shared by the places and route services. Loopback HTTP is available for tests. Call `await engine.places(signal)` to fetch the directory, then pass selected IDs to `engine.route` as above. Both methods expect numeric version 1. The default timeout is 10000 ms. Tests may supply a fetch-compatible `request` and a shorter `timeout`. The offline example retains the unversioned local adapter.

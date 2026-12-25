@@ -1,5 +1,15 @@
-import {cp, copyFile, rm} from 'node:fs/promises'
+import {cp, copyFile, readFile, writeFile, rm} from 'node:fs/promises'
+import {createServerEngine} from '@aether/wayfinding'
 
+const base = process.env.AETHER_API
+if (base) createServerEngine({base})
 await rm('www', {recursive:true, force:true})
 await cp('src', 'www', {recursive:true})
 await copyFile(new URL(import.meta.resolve('@aether/wayfinding')), 'www/engine.js')
+if (base) {
+  const url = new URL(base)
+  const html = await readFile('www/index.html','utf8')
+  const meta = '<meta name="campus-api" content="'+url.href.replaceAll('&','&amp;')+'">'
+  await writeFile('www/index.html',html.replace("connect-src 'none'",()=> 'connect-src '+url.origin)
+    .replace('</head>',()=>meta+'</head>'))
+}

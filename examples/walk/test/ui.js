@@ -67,3 +67,56 @@ test('bundled walk on a narrow screen with a renamed campus', async t => {
   assert(!await p.isVisible('#error'))
   assert.deepEqual(errors,[])
 })
+
+import {testServer} from '../test-server.js'
+
+test('search, refresh, retry and walk using real HTTP', async t => {
+  let title = 'Library'
+  const server = testServer(()=>{
+    if (!title) throw Error('unavailable')
+    return title
+  })
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  t.after(()=>server.close())
+  const browser = await chromium.launch({channel:'chrome'})
+  t.after(()=>browser.close())
+  const page = await browser.newPage({viewport:{width:360,height:760},hasTouch:true})
+  page.setDefaultTimeout(4000)
+  await page.goto('http://127.0.0.1:'+server.address().port)
+  const tap = s=>page.tap('#'+s)
+  const visible = s=>page.waitForSelector('#'+s)
+  await page.waitForSelector('#find:enabled')
+  title = 'Elm Library'
+  await tap('reload')
+  await page.waitForSelector('#find:enabled')
+  await page.fill('#search-from','gate')
+  await page.fill('#search-to','ELM')
+  assert.equal(await page.locator('#to option').count(),1)
+  assert.equal(await page.inputValue('#to'),'library')
+  await tap('find')
+  await visible('start')
+  assert.match(await page.innerText('#title'),/Elm Library/)
+  assert.match(await page.innerText('#stats'),/180 m/)
+  await tap('edit')
+  await tap('free')
+  title = ''
+  await tap('find')
+  await visible('error')
+  assert.match(await page.innerText('#find'),/Try again/)
+  title = 'Elm Library'
+  await tap('find')
+  await visible('start')
+  assert.match(await page.innerText('#warnings'),/east ramp/)
+  await tap('start')
+  await tap('next')
+  await tap('back')
+  await tap('edit')
+  title = ''
+  await tap('reload')
+  await visible('error')
+  assert(await page.isDisabled('#find'))
+  title = 'Library'
+  await tap('reload')
+  await page.waitForSelector('#find:enabled')
+  assert(!await page.isVisible('#error'))
+})

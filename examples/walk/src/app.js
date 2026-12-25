@@ -1,20 +1,70 @@
-import {createEngine, directions} from './engine.js'
+import {createEngine, createServerEngine, directions} from './engine.js'
 import {campus, sampleRequest} from './campus.js'
 
-const engine = createEngine({endpoint:campus.endpoint, request:sampleRequest})
+const base = document.querySelector('meta[name="campus-api"]')?.content
+const engine = base ? createServerEngine({base}) : createEngine({endpoint:campus.endpoint, request:sampleRequest})
 const el = selector => document.querySelector(selector)
 const put = (selector, value) => { el(selector).textContent = value }
 const from = el('#from'), to = el('#to'), free = el('#free')
 let guide, route, pending
 
-put('#campus', campus.name)
-for (const place of campus.places) {
-  for (const select of [from,to]) select.add(new Option(place.title,place.id))
+put('#campus', document.querySelector('meta[name="campus-name"]')?.content || campus.name)
+const reload = el('#reload')
+let directory = []
+function populate(select, term = '') {
+  const previous = select.value
+  select.replaceChildren()
+  for (const p of directory) {
+    if (p.title.toLowerCase().includes(term.trim().toLowerCase()))
+      select.add(new Option(p.title,p.id))
+  }
+  if (!select.length) select.add(new Option('No matches',''))
+  if ([...select.options].some(o=>o.value===previous)) select.value = previous
 }
-to.selectedIndex = 1
+function showPlaces(places) {
+  directory = places
+  for (const select of [from,to]) {
+    el('#search-'+select.id).value = ''
+    populate(select)
+  }
+  if (from.value === to.value) to.selectedIndex = 1
+}
+async function refresh() {
+  reset()
+  reload.disabled = true
+  el('fieldset').disabled = true
+  put('#reload','Loading places…')
+  try {
+    const places = await engine.places()
+    if (places.length < 2) throw Error('At least two places are needed to plan a walk.')
+    showPlaces(places)
+    el('fieldset').disabled = false
+    put('#reload','Refresh places')
+  } catch (error) {
+    el('#error').hidden = false
+    put('#error',error.message)
+    put('#reload','Retry loading places')
+  } finally {
+    reload.disabled = false
+  }
+}
+if (base) {
+  put('header small','Server')
+  el('.hint').hidden = false
+  put('.hint','Refresh places to see campus changes.')
+  reload.hidden = false
+  reload.onclick = refresh
+  for (const select of [from,to]) {
+    const search = el('#search-'+select.id)
+    search.hidden = false
+    search.oninput = () => { reset(); populate(select,search.value) }
+  }
+  refresh()
+} else showPlaces(campus.places)
 
 function reset() {
   pending?.abort()
+  if (base) put('#find','Show directions →')
   el('#find').disabled = false
   el('#error').hidden = true
   el('#trip').hidden = true
@@ -23,8 +73,9 @@ function reset() {
 }
 el('form').onchange = reset
 el('#swap').onclick = () => {
-  const old = from.value
-  from.value = to.value
+  const old = from.value, destination = to.value
+  showPlaces(directory)
+  from.value = destination
   to.value = old
   reset()
 }
@@ -64,6 +115,7 @@ el('form').onsubmit = async event => {
     if (signal.aborted) return
     el('#error').hidden = false
     put('#error',error.message)
+    if (base) put('#find','Try again')
   } finally {
     if (!signal.aborted) el('#find').disabled = false
   }

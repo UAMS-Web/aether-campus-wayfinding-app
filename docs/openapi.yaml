@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: Campus wayfinding route contract
-  version: 1.0.0
+  version: 2.0.0
   summary: Walking routes between two places on a campus.
   description: >-
     The contract the campus wayfinding app depends on. The Statamic add-on
     `aether-campus-wayfinding` implements it; any other backend may. See
     CONTRACT.md for where each part was read from. `info.version` versions this
-    document; no answer carries it.
+    document. The response version is the integer 1.
   license:
     name: MIT
     identifier: MIT
@@ -22,6 +22,44 @@ servers:
           the host's configurable action prefix.
 security: []
 paths:
+  /places:
+    get:
+      operationId: getPlaces
+      summary: List places in directory order.
+      responses:
+        '200':
+          description: Places that can be selected as route ends.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, status, places]
+                properties:
+                  version: {const: 1}
+                  status: {const: ok}
+                  places:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, title, kind, category, floor, lat, lng]
+                      properties:
+                        id: {type: string}
+                        title: {type: string}
+                        kind: {type: string}
+                        floor: {type: [string, 'null']}
+                        lat: {type: [number, 'null']}
+                        lng: {type: [number, 'null']}
+                        category:
+                          type: [object, 'null']
+                          properties:
+                            slug: {type: [string, 'null']}
+                            title: {type: [string, 'null']}
+        '429':
+          description: Directory request limit reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
   /route:
     get:
       operationId: getRoute
@@ -78,7 +116,7 @@ paths:
         '422':
           description: >-
             The request cannot be routed. `reason` is `invalid_request`,
-            `same_place`, `unknown_place` or `no_coordinate`.
+            `same_place`, `same_point`, `unknown_place` or `no_coordinate`.
           headers:
             X-RateLimit-Limit:
               $ref: '#/components/headers/RateLimitLimit'
@@ -137,8 +175,9 @@ components:
   schemas:
     RouteAnswer:
       type: object
-      required: [status, route]
+      required: [version, status, route]
       properties:
+        version: {const: 1}
         status:
           const: ok
         route:
@@ -242,8 +281,9 @@ components:
             `distance`.
     Failure:
       type: object
-      required: [status, reason, message, directory_url]
+      required: [version, status, reason, message, directory_url]
       properties:
+        version: {const: 1}
         status:
           const: failed
         reason:
@@ -253,6 +293,7 @@ components:
             as a failure and shows `message`.
           examples:
             - invalid_request
+            - same_point
             - same_place
             - unknown_place
             - no_coordinate

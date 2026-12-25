@@ -1,6 +1,6 @@
 # Aether Walk
 
-A fictional campus walk for testing [the shared engine](../../packages/engine) on both phones. All responses come from local files. The app uses no live campus service, map or positioning. It requests no camera, location or Bluetooth access.
+A fictional campus walk for testing [the shared engine](../../packages/engine) on both phones. The default build reads bundled files. The app uses no live campus service, map or positioning. It requests no camera, location or Bluetooth access.
 
 ## Set up
 
@@ -34,4 +34,22 @@ The optional UI test uses an installed copy of Chrome. It intercepts requests lo
 
 ## Change the sample
 
-Edit the campus name, place list and matching route responses in src/campus.js. Keep place IDs consistent in both directions. The example simulates the [route contract](../../docs/CONTRACT.md) with fixed responses. Coordinates are illustrative only. The sample blocks outbound web requests. Step changes are manual because the contract gives no position for individual steps.
+Edit the campus name, place list and matching route responses in src/campus.js. Keep place IDs consistent in both directions. The example simulates the [route contract](../../docs/CONTRACT.md) with fixed responses. Coordinates are illustrative only. The offline build blocks outbound web requests. Step changes are manual because the contract gives no position for individual steps.
+
+## Server mode
+
+Run `npm ci` and `npm run serve` in `examples/walk` on macOS or Windows. Open http://127.0.0.1:4177 on the same computer. The server only listens on loopback. It serves fictional version 1 responses over HTTP using fixed walks. It does not run the Statamic planner. No campus account, production data or sensor permissions are needed.
+
+1. Search for Garden Gate and Library. Try both walks and the Sun Terrace failure.
+2. Change the text in `library.txt` to Oak Library. Tap Refresh places, search for Oak, then request directions. Restore the original name and refresh again. No rebuild is needed.
+3. Stop the server while the planner is open. Request a walk, restart the server and tap Try again. Repeat with Refresh places and Retry loading places.
+
+The default build stays offline. To bundle a server connection, set `AETHER_API` for the build to the full action base ending in `/!/aether-campus-wayfinding/`. For a booted iOS simulator on the server Mac, use this command after adding iOS.
+
+```sh
+AETHER_API=http://127.0.0.1:4177/!/aether-campus-wayfinding/ npm run sync
+```
+
+A physical phone's loopback address points to the phone itself. Use a reachable HTTPS test origin that allows the app's origin for device tests. Do not expose the loopback server publicly. The build permits requests only to the configured origin. Keep the server URL free of credentials. Run `npm run sync` without the variable to restore the offline build.
+
+Run `npm test` and `npm run test:ui` without the variable. These tests use temporary local ports. The browser checks require Chrome.

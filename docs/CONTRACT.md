@@ -2,7 +2,7 @@
 
 The app asks a backend for walking routes and does not plan them itself. This document records what the Statamic add-on [`aether-campus-wayfinding`](https://github.com/UAMS-Web/aether-campus-wayfinding) serves. [`openapi.yaml`](openapi.yaml) is the same contract in machine-readable form, for any other backend to implement.
 
-Every file and line below was read at add-on commit [`9ed0ec0`](https://github.com/UAMS-Web/aether-campus-wayfinding/tree/9ed0ec0cef8d6cfd80fed94cf1e1186bf30a4c06). Framework behavior was read at Laravel `v13.46.0` and Statamic `v6.43.2`, the versions that commit locks.
+The original route review used add-on commit [`9ed0ec0`](https://github.com/UAMS-Web/aether-campus-wayfinding/tree/9ed0ec0cef8d6cfd80fed94cf1e1186bf30a4c06). Framework behavior was read at Laravel `v13.46.0` and Statamic `v6.43.2`, the versions that commit locks.
 
 ## Request
 
@@ -26,7 +26,9 @@ Other parameters are ignored.
 
 `from` and `to` are entry ids of places the add-on's directory lists: published entries of the current site in the `facilities` collection ([`PlaceDirectory` 112-124 and 151-165][directory]). A latitude and longitude cannot be routed from or to.
 
-The add-on serves no list of places or ids ([#64](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/64)). On a multisite host, which site's places this URL finds is not established ([#44](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/44)).
+The [places endpoint](https://github.com/UAMS-Web/aether-campus-wayfinding/blob/2a4633b8e0e6ecfb9495d7e68d78436df7ea93d3/src/Http/Controllers/PlacesController.php) now serves the directory. GET `/!/aether-campus-wayfinding/places` returns `version`, `status` and an ordered `places` array. Use each place’s `title` for display and `id` for routing. Each entry also includes `kind`, nullable `category`, `floor`, `lat` and `lng`. A listed place can still fail to route.
+
+On a multisite host, which site's places this URL finds is not established ([#44](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/44)).
 
 ### Floors are not named
 
@@ -84,6 +86,7 @@ A failure the add-on reports has this body ([`RouteController` 65-75][controller
 | `rate_limited` | 429 | Too many requests from one address. | [`ServiceProvider` 70-79][provider] |
 | `invalid_request` | 422 | `from` or `to` is missing, blank or not a string. | [`RouteController` 50-52][controller] |
 | `same_place` | 422 | `from` equals `to`. | [`RoutePlanner` 64-67][planner] |
+| `same_point` | 422 | Different stops share one map point. | [RoutePlanner](https://github.com/UAMS-Web/aether-campus-wayfinding/blob/2a4633b8e0e6ecfb9495d7e68d78436df7ea93d3/src/Routing/RoutePlanner.php#L82) |
 | `unknown_place` | 422 | An id is not a listed place. | [`RoutePlanner` 98-102][planner] |
 | `no_coordinate` | 422 | A place has no point. | [`RoutePlanner` 113-116][planner] |
 | `unavailable` | 503 | The site has no usable walkways file. | [`RoutePlanner` 183-202][planner] |
@@ -111,14 +114,12 @@ A client also asks for a route only when a person asks for one, and does not pre
 
 ## Version
 
-No answer carries a contract version ([#65](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/65)). A client should ignore fields it does not know and not assume a field that is not listed here.
+At [2a4633b](https://github.com/UAMS-Web/aether-campus-wayfinding/blob/2a4633b8e0e6ecfb9495d7e68d78436df7ea93d3/src/Http/Controllers/RouteController.php), both services use numeric `version: 1`. Server mode rejects missing or unsupported versions on success and failure. A client should ignore fields it does not know and not assume a field that is not listed here.
 
 ## Other gaps
 
 | Gap | Ticket |
 | --- | --- |
-| No list of places and ids | [#64](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/64) |
-| No contract version | [#65](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/65) |
 | No floor on route ends or steps | [#66](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/66) |
 | No position on a step | [#67](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/67) |
 | No beacon-to-place lookup | [#68](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/68) |

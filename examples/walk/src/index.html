@@ -16,15 +16,19 @@
 <h1>Plan a walk</h1>
 <img src="campus.svg" alt="">
 </div>
+<button hidden type="button" id="reload">Refresh places</button>
 <form>
+<fieldset>
 <div class="pair">
-<label>Start<select id="from"></select></label>
+<div><label for="from">Start</label><input hidden type="search" id="search-from" placeholder="Search places" aria-label="Search start"><select id="from"></select></div>
 <button id="swap" type="button" aria-label="Swap start and destination">⇅</button>
-<label>Destination<select id="to"></select></label>
+<div><label for="to">Destination</label><input hidden type="search" id="search-to" placeholder="Search places" aria-label="Search destination"><select id="to"></select></div>
 </div>
 <label class="toggle"><span>Step-free route<small>Avoid paths with stairs</small></span><input type="checkbox" id="free" role="switch"></label>
-<p id="error" role="alert" hidden></p>
+
 <button id="find">Show directions <span>→</span></button>
+</fieldset>
+<p id="error" role="alert" hidden></p>
 </form>
 <p class="hint">Try Sun Terrace to see a closed path.</p>
 </section>
