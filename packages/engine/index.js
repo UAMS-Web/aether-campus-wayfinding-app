@@ -62,3 +62,62 @@ export function directions(route) {
     back() { index = Math.max(0,index - 1) }
   }
 }
+
+/** Connect to the versioned places and route endpoints under one action URL. */
+export function createServerEngine({base, request = fetch, timeout = 10000}) {
+  const root = new URL(base)
+  const loopback = root.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(root.hostname)
+  if ((!loopback && root.protocol !== 'https:') || root.username || root.password || root.search || root.hash)
+    throw new TypeError('Use an HTTPS action URL or local test server.')
+  if (!root.pathname.endsWith('/')) root.pathname += '/'
+  const blockedUntil = new Map()
+
+  async function load(url, {signal} = {}) {
+    const key = url.pathname
+    if (blockedUntil.get(key) > Date.now())
+      throw new RouteError('rate_limited','Too many requests. Please wait before trying again.')
+    const controller = new AbortController()
+    const stop = () => controller.abort()
+    if (signal?.aborted) throw signal.reason
+    signal?.addEventListener('abort', stop, {once:true})
+    const timer = setTimeout(stop, timeout)
+    try {
+      const response = await request(url, {
+        signal:controller.signal, cache:'no-store', credentials:'omit', redirect:'error'
+      })
+      if (response.status === 429) {
+        const seconds = Number(response.headers.get('Retry-After'))
+        blockedUntil.set(key, Date.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds : 60)*1000)
+      }
+      const body = await response.json()
+      if (body?.version !== 1)
+        throw new RouteError('version','This server uses an unsupported format. Check the campus settings.')
+      if (body.status === 'failed' && text(body.reason) && text(body.message))
+        throw new RouteError(body.reason,body.message)
+      if (!response.ok || body.status !== 'ok') throw Error()
+      return body
+    } catch (error) {
+      if (signal?.aborted) throw signal.reason
+      if (error instanceof RouteError) throw error
+      throw new RouteError('unreachable','Cannot reach the campus service. Check the connection and try again.')
+    } finally {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort',stop)
+    }
+  }
+
+  const engine = createEngine({
+    endpoint:new URL('route',root),
+    request:async (url,options) => Response.json(await load(url,options))
+  })
+  return {
+    ...engine,
+    async places(signal) {
+      const {places} = await load(new URL('places',root),{signal})
+      if (!Array.isArray(places) || !places.every(p=>text(p?.id) && p.id === p.id.trim() && text(p.title)) ||
+          new Set(places.map(p=>p.id)).size !== places.length)
+        throw new RouteError('directory','The campus directory could not be read.')
+      return places
+    }
+  }
+}

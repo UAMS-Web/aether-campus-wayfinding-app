@@ -1,0 +1,52 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createServerEngine} from '@aether/wayfinding'
+import {testServer} from '../test-server.js'
+
+test('versioned directory and both walks over local HTTP', async t => {
+  let name = 'Library'
+  const server = testServer(()=>name)
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  t.after(()=>server.close())
+  const base = 'http://127.0.0.1:'+server.address().port+'/!/aether-campus-wayfinding'
+  const client = createServerEngine({base})
+  assert.equal((await client.places())[1].title,name)
+  name = 'Oak Library'
+  assert.equal((await client.places())[1].title,name)
+  for (const stepFree of [false,true]) {
+    const walk = await client.route({from:'gate',to:'library',stepFree})
+    assert.equal(walk.distance,stepFree ? 240 : 180)
+    assert.equal(walk.to.title,name)
+    assert.match(walk.notes[0],stepFree ? /ramp/ : /six steps/)
+  }
+  await assert.rejects(client.route({from:'gate',to:'missing'}),{reason:'unknown_place'})
+  await assert.rejects(client.route({from:'gate',to:'terrace'}),{reason:'no_route'})
+})
+
+const base = 'https://example.invalid/test/'
+test('reject unsupported versions, duplicates and bad servers',async()=>{
+  assert.throws(()=>createServerEngine({base:'http://example.invalid/'}))
+  for (const version of [null,undefined,2,'1']) {
+    const client = createServerEngine({base,request:async()=>Response.json({version,status:'ok',places:[]})})
+    await assert.rejects(client.places(),{reason:'version'})
+    await assert.rejects(client.route({from:'a',to:'b'}),{reason:'version'})
+  }
+  const p = {id:'1',title:'Garden'}
+  const request = async()=>Response.json({version:1,status:'ok',places:[p,p]})
+  await assert.rejects(createServerEngine({base,request}).places(),{reason:'directory'})
+  const offline = async()=>{throw Error()}
+  await assert.rejects(createServerEngine({base,request:offline}).places(),{reason:'unreachable'})
+})
+
+test('respect retry delay per endpoint',async()=>{
+  let calls = 0
+  const client = createServerEngine({base,request:async()=>{
+    calls++
+    return Response.json({version:1,status:'failed',reason:'rate_limited',message:'Wait.'},
+      {status:429,headers:{'Retry-After':'30'}})
+  }})
+  for (let i=0;i<2;i++) await assert.rejects(client.places(),{reason:'rate_limited'})
+  assert.equal(calls,1)
+  await assert.rejects(client.route({from:'a',to:'b'}),{reason:'rate_limited'})
+  assert.equal(calls,2)
+})
