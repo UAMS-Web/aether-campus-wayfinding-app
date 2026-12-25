@@ -1,0 +1,18 @@
+# @aether/wayfinding
+
+A local JavaScript package with no runtime dependencies. It requests walks using the [route contract](../../docs/CONTRACT.md), validates the result and tracks the current instruction. It contains no campus names, native plugins or user interface.
+
+```js
+import {createEngine, directions} from '@aether/wayfinding'
+
+const engine = createEngine({endpoint, request})
+const route = await engine.route({from, to, stepFree: true})
+const guide = directions(route)
+console.log(route.notes, guide.step.instruction)
+guide.next()
+guide.back()
+```
+
+Supply an absolute route endpoint and a function accepting a URL and fetch options that returns a Response. The default is fetch. Pass an optional AbortSignal as the second argument to route. See the [offline example](../../examples/walk/src/campus.js) for local responses.
+
+Display both entrance details and notes even on step-free walks. RouteError carries reason and message. Unreadable responses produce the unreachable reason. The guide exposes index (zero-based), step and finished (true at the final instruction). Next and back stay within the list.

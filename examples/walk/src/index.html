@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'">
+<title>Aether Walk</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<header><b><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#124c41"/><path d="M7 23L16 6 25 23 16 18Z" fill="#fbce81"/></svg>Aether Walk</b><small>Sample campus</small></header>
+<section id="plan">
+<div class="hero">
+<div id="campus"></div>
+<h1>Plan a walk</h1>
+<img src="campus.svg" alt="">
+</div>
+<form>
+<div class="pair">
+<label>Start<select id="from"></select></label>
+<button id="swap" type="button" aria-label="Swap start and destination">⇅</button>
+<label>Destination<select id="to"></select></label>
+</div>
+<label class="toggle"><span>Step-free route<small>Avoid paths with stairs</small></span><input type="checkbox" id="free" role="switch"></label>
+<p id="error" role="alert" hidden></p>
+<button id="find">Show directions <span>→</span></button>
+</form>
+<p class="hint">Try Sun Terrace to see a closed path.</p>
+</section>
+<section id="trip" hidden>
+<button id="edit">← Change route</button>
+<div class="eyebrow" id="kind"></div>
+<h1 id="title" tabindex="-1"></h1>
+<p id="stats"></p>
+<div id="overview">
+<div id="warnings"></div>
+<div id="ends"></div>
+<button id="start">Start walk <span>→</span></button>
+</div>
+<div id="walk" hidden>
+<progress aria-label="Walking progress"></progress>
+<article tabindex="-1" aria-live="polite">
+<div id="position" class="eyebrow"></div>
+<h2></h2>
+<p id="length"></p>
+</article>
+<div class="buttons"><button id="back">Back</button><button id="next">Next</button></div>
+</div>
+</section>
+</main>
+<script type="module" src="app.js"></script>
+</body></html>
