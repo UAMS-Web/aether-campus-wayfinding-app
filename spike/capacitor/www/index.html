@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Wayfinding Spike</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; margin: 0; padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom); }
+    button, input { font: inherit; padding: 12px; margin: 4px 0; width: 100%; box-sizing: border-box; }
+    pre { white-space: pre-wrap; word-break: break-all; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>Wayfinding spike</h1>
+  <button id="qr">Scan a QR code</button>
+  <button id="location">Read location</button>
+  <label for="uuid">Beacon UUID</label>
+  <input id="uuid" autocapitalize="characters" autocomplete="off" spellcheck="false">
+  <button id="start">Start ranging</button>
+  <button id="stop">Stop ranging</button>
+  <pre id="log" aria-live="polite"></pre>
+  <script src="app.js"></script>
+</body>
+</html>
