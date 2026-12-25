@@ -35,6 +35,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PlacesAnswer'
+        '422':
+          description: >-
+            `site` is not one the server has. `reason` is `invalid_request`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
         '429':
           description: Too many requests from one address. `reason` is `rate_limited`.
           headers:
@@ -103,7 +110,7 @@ paths:
         '422':
           description: >-
             The request cannot be routed. `reason` is `invalid_request`,
-            `same_place`, `unknown_place` or `no_coordinate`.
+            `same_place`, `same_point`, `unknown_place` or `no_coordinate`.
           headers:
             X-RateLimit-Limit:
               $ref: '#/components/headers/RateLimitLimit'
@@ -327,6 +334,7 @@ components:
           examples:
             - invalid_request
             - same_place
+            - same_point
             - unknown_place
             - no_coordinate
             - no_route

@@ -11,6 +11,7 @@ if (server) {
   if (!['https:','http:'].includes(protocol)) throw new Error('AETHER_SERVER must be an http or https address')
   const config = {server, name:process.env.AETHER_CAMPUS?.trim() || 'Campus', site:process.env.AETHER_SITE?.trim() || null}
   await writeFile('www/config.js', 'export const config = ' + JSON.stringify(config) + '\n')
+  // 'self' too: CapacitorHttp sends each request through an address on the app's own origin.
   const page = await readFile('www/index.html', 'utf8')
-  await writeFile('www/index.html', page.replace("connect-src 'none'", 'connect-src ' + origin))
+  await writeFile('www/index.html', page.replace("connect-src 'none'", "connect-src 'self' " + origin))
 }

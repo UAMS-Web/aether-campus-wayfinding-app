@@ -27,6 +27,11 @@ function fill(select, selected = select.value) {
   })
   select.replaceChildren(...matches.map(place => new Option(label(place),place.id)))
   if (matches.some(place => place.id === selected)) select.value = selected
+  // Never swap another place in for one that has left the directory.
+  else if (matches.length && selected && !places.some(place => place.id === selected)) {
+    select.add(new Option('Choose a place',''),0)
+    select.value = ''
+  }
   if (!matches.length) select.add(new Option(places.length ? 'No matching places' : 'No places',''))
   update()
 }
@@ -58,6 +63,7 @@ async function load() {
     fill(to, chosen[1] || places[1]?.id)
     el('#status').hidden = !!places.length
     put('#status','This campus has no places listed yet.')
+    return true
   } catch (error) {
     if (signal.aborted) return
     el('#status').hidden = true
@@ -79,8 +85,11 @@ function wait(seconds) {
 function reset() {
   pending?.abort()
   update()
-  el('#error').hidden = true
-  el('#retry').hidden = true
+  // With no places, or while the server says to wait, the message stays.
+  if (places.length && !blocked) {
+    el('#error').hidden = true
+    el('#retry').hidden = true
+  }
   el('#trip').hidden = true
   el('#plan').hidden = false
   route = guide = null
@@ -137,7 +146,8 @@ el('form').onsubmit = async event => {
   } catch (error) {
     if (signal.aborted) return
     // A place that has gone from the directory leaves the lists on reload.
-    if (error.reason === 'unknown_place') await load()
+    // A failed reload shows its own message and retry.
+    if (error.reason === 'unknown_place' && !await load()) return
     if (signal.aborted) return
     const again = ['unreachable','unavailable','rate_limited'].includes(error.reason)
     fail(error.message, again && (() => el('form').requestSubmit()))

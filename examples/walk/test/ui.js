@@ -75,12 +75,12 @@ test('configured server: search, retry and a changed directory', async t => {
   p.setDefaultTimeout(3000)
   const errors = []
   p.on('pageerror',e => errors.push(e.message))
-  let down = true
+  let down = true, failList = false
   const places = [{id:'a',title:'North Hall',floor:null},{id:'b',title:'Pool',floor:'Level 2'}]
   await p.route('**/*',async route => {
     const url = new URL(route.request().url())
     if (url.origin === 'https://campus.test') {
-      if (down) return route.abort()
+      if (down || failList && url.pathname === '/api/places') return route.abort()
       const json = url.pathname === '/api/places' ? {version:1,status:'ok',places} :
         {version:1,status:'failed',reason:'unknown_place',message:'That place is not listed.'}
       return route.fulfill({json,headers:{'Access-Control-Allow-Origin':'*'}})
@@ -97,6 +97,9 @@ test('configured server: search, retry and a changed directory', async t => {
   await p.waitForSelector('#retry')
   assert.match(await p.innerText('#error'),/cannot be reached/)
   assert(await p.isDisabled('#find'))
+  await p.tap('#free')
+  assert(await p.isVisible('#error') && await p.isVisible('#retry'))
+  await p.tap('#free')
   down = false
   await p.tap('#retry')
   await p.waitForSelector('#find:enabled')
@@ -109,7 +112,16 @@ test('configured server: search, retry and a changed directory', async t => {
   await p.selectOption('#to','b')
   await p.tap('#find')
   await p.waitForSelector('#error:has-text("not listed")')
-  assert.deepEqual(await p.locator('#to option').allInnerTexts(),['North Hall','Gym'])
+  assert.deepEqual(await p.locator('#to option').allInnerTexts(),['Choose a place','North Hall','Gym'])
+  assert.equal(await p.inputValue('#to'),'')
+  assert.equal(await p.inputValue('#from'),'a')
+  assert(await p.isDisabled('#find'))
+  // The reload after an unknown place can fail too.
+  await p.selectOption('#to','c')
+  failList = true
+  await p.tap('#find')
+  await p.waitForSelector('#error:has-text("cannot be reached")')
+  assert(await p.isVisible('#retry'))
   assert(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
   assert.deepEqual(errors,[])
 })

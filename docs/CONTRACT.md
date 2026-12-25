@@ -20,7 +20,7 @@ GET /!/aether-campus-wayfinding/route?from=<id>&to=<id>&step_free=1
 | `to` | yes | The id of the destination place. Same rules. | [`RouteController` 49-52][controller] |
 | `step_free` | no | `1`, `true`, `on` and `yes` ask for a route without steps. Any other value, or none, does not. | [`RouteController` 51][controller] |
 
-Other parameters are ignored.
+A later version also reads [`site`](#places-list-and-version). Other parameters are ignored.
 
 ### Places are named by id, never by coordinates
 
