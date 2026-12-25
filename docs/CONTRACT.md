@@ -26,7 +26,7 @@ Other parameters are ignored.
 
 `from` and `to` are entry ids of places the add-on's directory lists: published entries of the current site in the `facilities` collection ([`PlaceDirectory` 112-124 and 151-165][directory]). A latitude and longitude cannot be routed from or to.
 
-The add-on serves no list of places or ids ([#64](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/64)). On a multisite host, which site's places this URL finds is not established ([#44](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/44)).
+The [place list](#places-list-and-version) gives the ids.
 
 ### Floors are not named
 
@@ -60,9 +60,7 @@ Status `200`, JSON ([`RouteController` 54-55][controller], [`Route` 65-89][route
 | `route.steps[].meters` | integer | The distance the step covers; `0` for the start and the arrival. The steps add up to `distance`. | [`Directions` 115-129][directions] |
 | `route.notes` | array of strings | What to know before setting out, such as a missing step-free entrance or steps on the way. May be empty. | [`Route` 76][route], [`RoutePlanner` 381-413][planner] |
 
-A step has no position, so a client cannot tell which step a person is on ([#67](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/67)).
-
-The add-on can return a line of one position when both ends are the same walkway point, which GeoJSON does not allow ([#69](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/69)). A client should accept it without failing.
+At the commit above the add-on could return a line of one position, which GeoJSON does not allow. A client should accept it without failing.
 
 ### What `step_free` promises
 
@@ -109,21 +107,27 @@ On a `429`, a client:
 
 A client also asks for a route only when a person asks for one, and does not prefetch. People on one network, such as a campus Wi-Fi, can share one public address and so one limit.
 
-## Version
+## Places list and version
 
-No answer carries a contract version ([#65](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/65)). A client should ignore fields it does not know and not assume a field that is not listed here.
+The rest of this document was read at the commit above. This section was read later, at add-on commit [`a280371`](https://github.com/UAMS-Web/aether-campus-wayfinding/tree/a280371b34dc6e2690d64fcffca57ccb14aaa04f), in `README.md`, `PlacesController` and `RouteController`.
+
+```
+GET /!/aether-campus-wayfinding/places
+```
+
+It answers `200` with `version`, `status: ok` and `places`. Each place has `id`, `title`, `kind`, `category` (`slug` and `title`, or null), `floor` (or null), `lat` and `lng` (or null). It has a rate limit of its own, the same size as the route endpoint's.
+
+Both endpoints take `site`, a site handle, for a host that serves more than one campus. A handle the host does not have answers `invalid_request`.
+
+Every answer of both endpoints carries `version`, now `1`. It is raised only by a change an existing client could misread. A client refuses a version it does not know, ignores fields it does not know and shows the `message` of a reason it does not know.
+
+Newer reasons and fields: `same_point` (422) when two places are at one point, and `coordinate` on each step, the index in the line where it begins.
 
 ## Other gaps
 
 | Gap | Ticket |
 | --- | --- |
-| No list of places and ids | [#64](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/64) |
-| No contract version | [#65](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/65) |
 | No floor on route ends or steps | [#66](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/66) |
-| No position on a step | [#67](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/67) |
-| No beacon-to-place lookup | [#68](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/68) |
-| A one-position line | [#69](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/69) |
-| The site of a request on a multisite host | [#44](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/44) |
 
 ## What an organization supplies
 

@@ -1,8 +1,11 @@
 // Transport is injected so route planning and campus data stay outside the engine.
+export const CONTRACT_VERSION = 1
+
 export class RouteError extends Error {
-  constructor(reason, message) {
+  constructor(reason, message, retryAfter) {
     super(message)
     this.reason = reason
+    if (retryAfter !== undefined) this.retryAfter = retryAfter
   }
 }
 
@@ -24,28 +27,72 @@ function validRoute(route, from, to, stepFree) {
     route.steps.reduce((m,s) => m + s.meters,0) === route.distance
 }
 
-export function createEngine({endpoint, request = fetch}) {
+const optional = value => value === null || value === undefined || typeof value === 'string'
+const validPlace = place => text(place?.id) && text(place.title) && optional(place.floor) &&
+  optional(place.category?.title)
+
+function retryAfter(response) {
+  const seconds = Number(response.headers?.get('Retry-After') ?? NaN)
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined
+}
+
+// `endpoint` is the route URL. `placesEndpoint` is the place list's URL, and
+// `site` names the site on a host that serves more than one campus.
+export function createEngine({endpoint, placesEndpoint, site, request = fetch, timeout = 15000}) {
+  // Resolve with the body of an accepted answer, or throw a RouteError.
+  async function ask(address, parameters, signal, accept) {
+    const url = new URL(address)
+    url.search = new URLSearchParams(site ? {...parameters, site} : parameters)
+    // Race the request too: a transport may ignore the signal.
+    const stop = new AbortController()
+    const abort = () => stop.abort()
+    signal?.addEventListener('abort',abort)
+    if (signal?.aborted) abort()
+    const timer = setTimeout(abort,timeout)
+    const stopped = new Promise((_,reject) => {
+      const fail = () => reject(signal?.reason ?? new Error('Timed out'))
+      if (stop.signal.aborted) fail()
+      else stop.signal.addEventListener('abort',fail)
+    })
+    const answer = async () => {
+      const response = await request(url, {signal: stop.signal})
+      return {response, body: await response.json()}
+    }
+    try {
+      const {response, body} = await Promise.race([answer(), stopped])
+      const known = body?.status === 'ok' || body?.status === 'failed'
+      if (known && body.version !== CONTRACT_VERSION)
+        throw new RouteError('unsupported_version',
+          'This campus server uses a version this app does not support. Check for an app update.')
+      if (body?.status === 'failed' && text(body.reason) && text(body.message))
+        throw new RouteError(body.reason,body.message,retryAfter(response))
+      if (response.ok && body?.status === 'ok') {
+        const result = accept(body)
+        if (result) return result
+      }
+    } catch (error) {
+      if (signal?.aborted || error instanceof RouteError) throw error
+    } finally {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort',abort)
+    }
+    throw new RouteError('unreachable','The campus server cannot be reached right now. Please try again.')
+  }
+
   return {
+    async places(signal) {
+      return ask(placesEndpoint, {}, signal, ({places}) =>
+        Array.isArray(places) && places.every(validPlace) && places)
+    },
     async route({from, to, stepFree = false}, signal) {
       if (!text(from) || !text(to) || typeof stepFree !== 'boolean')
         throw new RouteError('invalid_request','Choose a start and destination.')
       from = from.trim()
       to = to.trim()
       if (from === to) throw new RouteError('same_place','Choose two different places.')
-      const url = new URL(endpoint)
-      url.search = new URLSearchParams({from, to})
-      if (stepFree) url.searchParams.set('step_free','1')
-      try {
-        const response = await request(url, {signal})
-        const body = await response.json()
-        if (body?.status === 'failed' && text(body.reason) && text(body.message))
-          throw new RouteError(body.reason,body.message)
-        if (response.ok && body?.status === 'ok' && validRoute(body.route,from,to,stepFree))
-          return body.route
-      } catch (error) {
-        if (signal?.aborted || error instanceof RouteError) throw error
-      }
-      throw new RouteError('unreachable','Directions are unavailable right now. Please try again.')
+      const parameters = stepFree ? {from, to, step_free:'1'} : {from, to}
+      return ask(endpoint, parameters, signal, ({route}) =>
+        validRoute(route,from,to,stepFree) && route)
     }
   }
 }

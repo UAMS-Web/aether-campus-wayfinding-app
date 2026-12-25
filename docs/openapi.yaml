@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Campus wayfinding route contract
-  version: 1.0.0
+  version: 1.1.0
   summary: Walking routes between two places on a campus.
   description: >-
     The contract the campus wayfinding app depends on. The Statamic add-on
@@ -22,11 +22,36 @@ servers:
           the host's configurable action prefix.
 security: []
 paths:
+  /places:
+    get:
+      operationId: getPlaces
+      summary: List the places a route may start or end at.
+      parameters:
+        - $ref: '#/components/parameters/Site'
+      responses:
+        '200':
+          description: The places.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlacesAnswer'
+        '429':
+          description: Too many requests from one address. `reason` is `rate_limited`.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 0
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
   /route:
     get:
       operationId: getRoute
       summary: Plan a walking route between two places.
       parameters:
+        - $ref: '#/components/parameters/Site'
         - name: from
           in: query
           required: true
@@ -124,6 +149,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/Failure'
 components:
+  parameters:
+    Site:
+      name: site
+      in: query
+      required: false
+      description: The site handle, on a host that serves more than one campus.
+      schema:
+        type: string
   headers:
     RateLimitLimit:
       description: Requests one address may make a minute.
@@ -135,10 +168,48 @@ components:
         type: integer
         minimum: 0
   schemas:
+    Version:
+      const: 1
+      description: The version of the answers' shape.
+    PlacesAnswer:
+      type: object
+      required: [version, status, places]
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+        status:
+          const: ok
+        places:
+          type: array
+          items:
+            type: object
+            required: [id, title]
+            properties:
+              id:
+                type: string
+              title:
+                type: string
+              kind:
+                type: string
+              category:
+                type: [object, 'null']
+                properties:
+                  slug:
+                    type: [string, 'null']
+                  title:
+                    type: [string, 'null']
+              floor:
+                type: [string, 'null']
+              lat:
+                type: [number, 'null']
+              lng:
+                type: [number, 'null']
     RouteAnswer:
       type: object
-      required: [status, route]
+      required: [version, status, route]
       properties:
+        version:
+          $ref: '#/components/schemas/Version'
         status:
           const: ok
         route:
@@ -212,7 +283,7 @@ components:
           description: >-
             Positions from start to destination. GeoJSON requires at least two;
             the add-on can return one when both ends are the same walkway point
-            (UAMS-Web/aether-campus-wayfinding#69), so a client accepts one.
+            (older versions of it), so a client accepts one.
           minItems: 1
           items:
             type: array
@@ -242,8 +313,10 @@ components:
             `distance`.
     Failure:
       type: object
-      required: [status, reason, message, directory_url]
+      required: [version, status, reason, message, directory_url]
       properties:
+        version:
+          $ref: '#/components/schemas/Version'
         status:
           const: failed
         reason:

@@ -13,8 +13,9 @@ h1,h2{font:normal clamp(34px,9vw,46px)/1.12 Georgia,serif;letter-spacing:-1.2px;
 .hero h1{margin-top:5px}
 img{display:block;width:100%;margin-top:-8px}
 .pair{position:relative;background:white;border:1px solid #c4d2c7;border-radius:18px;margin-top:18px;padding:0 17px}
-label:not(.toggle){display:block;padding:12px 48px 9px 0}
-label:last-child{border-top:1px solid #dae2db}
+label:not(.toggle){display:block}
+.field{padding:12px 48px 9px 0}
+.field+button+.field{border-top:1px solid #dae2db}
 select{width:100%;background:white;color:#153e36;border:0;font:600 19px system-ui;padding:3px 0;margin:0;min-height:34px}
 button{cursor:pointer;font:650 17px system-ui;border:none;border-radius:15px;color:white;background:var(--green);padding:15px 20px;min-height:54px;width:100%}
 button:active{filter:brightness(1.25)}
@@ -22,10 +23,11 @@ button span{font-size:23px;line-height:1}
 #swap{position:absolute;top:50%;right:12px;transform:translateY(-50%);padding:0;width:44px;min-height:44px;justify-content:center;border-radius:50%;color:#124c41;background:#d7ebe1;font-size:24px}
 .toggle{font-weight:650;padding:20px 4px;cursor:pointer}
 .toggle small{display:block}
-input{appearance:none;background:#71857d;width:52px;height:31px;border-radius:30px;margin:0;cursor:pointer}
-input:before{content:'';display:block;background:white;width:25px;height:25px;margin:3px;border-radius:100%}
-input:checked{background:var(--green)}
-input:checked:before{transform:translateX(21px)}
+input[type=search]{width:100%;font:16px system-ui;color:#153e36;background:white;border:1px solid #c4d2c7;border-radius:10px;padding:8px 10px;margin:6px 0;min-height:40px}
+input[type=checkbox]{appearance:none;background:#71857d;width:52px;height:31px;border-radius:30px;margin:0;cursor:pointer}
+input[type=checkbox]:before{content:'';display:block;background:white;width:25px;height:25px;margin:3px;border-radius:100%}
+input[type=checkbox]:checked{background:var(--green)}
+input[type=checkbox]:checked:before{transform:translateX(21px)}
 .hint{text-align:center}
 #edit{background:none;color:var(--green);padding-left:0;margin-bottom:22px}
 #stats{font-weight:600;color:#36685a}
@@ -39,6 +41,10 @@ h2{font-size:32px;margin:22px 0}
 #length{font-weight:700;margin:0}
 #back{background:#e1e8df;color:#153e36}
 .buttons button{justify-content:center}
+#find{margin-top:4px}
+#retry{margin-bottom:12px}
+#refresh{background:none;color:var(--green);justify-content:center}
+button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid #b2591c;outline-offset:2px}
 [hidden]{display:none!important}
 @media(max-width:360px){main{padding-inline:12px}header{font-size:16px}select{font-size:17px}}

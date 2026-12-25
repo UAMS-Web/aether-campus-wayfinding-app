@@ -1,34 +1,108 @@
 import {createEngine, directions} from './engine.js'
 import {campus, sampleRequest} from './campus.js'
+import {config} from './config.js'
 
-const engine = createEngine({endpoint:campus.endpoint, request:sampleRequest})
+const engine = createEngine(config.server
+  ? {endpoint:config.server+'/route', placesEndpoint:config.server+'/places', site:config.site}
+  : {...campus, request:sampleRequest})
 const el = selector => document.querySelector(selector)
 const put = (selector, value) => { el(selector).textContent = value }
 const from = el('#from'), to = el('#to'), free = el('#free')
-let guide, route, pending
+let guide, route, pending, loading
+let places = [], blocked = false, retryAction
 
-put('#campus', campus.name)
-for (const place of campus.places) {
-  for (const select of [from,to]) select.add(new Option(place.title,place.id))
+put('#campus', config.server ? config.name : campus.name)
+el('.hint').hidden = !!config.server
+el('small').textContent = config.server ? 'Campus server' : 'Sample campus'
+
+const label = place => [place.title, place.floor].filter(Boolean).join(' · ')
+const searches = new Map([[from,el('#from-search')], [to,el('#to-search')]])
+
+// Show the places matching a list's search, keeping its selection if it still matches.
+function fill(select, selected = select.value) {
+  const words = searches.get(select).value.trim().toLowerCase().split(/\s+/)
+  const matches = places.filter(place => {
+    const haystack = (label(place)+' '+(place.category?.title ?? '')).toLowerCase()
+    return words.every(word => haystack.includes(word))
+  })
+  select.replaceChildren(...matches.map(place => new Option(label(place),place.id)))
+  if (matches.some(place => place.id === selected)) select.value = selected
+  if (!matches.length) select.add(new Option(places.length ? 'No matching places' : 'No places',''))
+  update()
 }
-to.selectedIndex = 1
+function update() {
+  el('#find').disabled = blocked || !from.value || !to.value
+}
+function fail(message, retry) {
+  el('#error').hidden = false
+  put('#error',message)
+  retryAction = retry
+  el('#retry').hidden = !retry
+}
+
+// Read the directory again, so server changes show without a new build.
+async function load() {
+  loading?.abort()
+  loading = new AbortController()
+  const {signal} = loading
+  const chosen = [from.value, to.value]
+  el('#status').hidden = false
+  put('#status','Loading places…')
+  el('#retry').hidden = true
+  el('#error').hidden = true
+  try {
+    const result = await engine.places(signal)
+    if (signal.aborted) return
+    places = result
+    fill(from, chosen[0] || places[0]?.id)
+    fill(to, chosen[1] || places[1]?.id)
+    el('#status').hidden = !!places.length
+    put('#status','This campus has no places listed yet.')
+  } catch (error) {
+    if (signal.aborted) return
+    el('#status').hidden = true
+    fail(error.message, load)
+    wait(error.retryAfter)
+  }
+}
+// A rate limited server says how long to wait before asking again.
+function wait(seconds) {
+  if (!seconds) return
+  const block = value => {
+    blocked = el('#retry').disabled = el('#refresh').disabled = value
+    update()
+  }
+  block(true)
+  setTimeout(() => block(false), seconds * 1000)
+}
 
 function reset() {
   pending?.abort()
-  el('#find').disabled = false
+  update()
   el('#error').hidden = true
+  el('#retry').hidden = true
   el('#trip').hidden = true
   el('#plan').hidden = false
   route = guide = null
 }
 el('form').onchange = reset
+el('form').oninput = event => {
+  for (const [select,search] of searches) {
+    if (event.target !== search || !places.length) continue
+    reset()
+    fill(select)
+  }
+}
 el('#swap').onclick = () => {
-  const old = from.value
-  from.value = to.value
-  to.value = old
+  const [start, end] = [from.value, to.value]
+  for (const search of searches.values()) search.value = ''
+  fill(from, end)
+  fill(to, start)
   reset()
 }
 el('#edit').onclick = () => { reset(); from.focus() }
+el('#retry').onclick = () => retryAction()
+el('#refresh').onclick = () => { reset(); load() }
 function add(parent, tag, value) {
   const node = document.createElement(tag)
   node.textContent = value
@@ -62,10 +136,14 @@ el('form').onsubmit = async event => {
     overview()
   } catch (error) {
     if (signal.aborted) return
-    el('#error').hidden = false
-    put('#error',error.message)
+    // A place that has gone from the directory leaves the lists on reload.
+    if (error.reason === 'unknown_place') await load()
+    if (signal.aborted) return
+    const again = ['unreachable','unavailable','rate_limited'].includes(error.reason)
+    fail(error.message, again && (() => el('form').requestSubmit()))
+    wait(error.retryAfter)
   } finally {
-    if (!signal.aborted) el('#find').disabled = false
+    if (!signal.aborted) update()
   }
 }
 function overview() {
@@ -95,3 +173,4 @@ el('#back').onclick = () => {
   guide.back()
   render()
 }
+load()

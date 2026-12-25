@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createEngine, directions} from '@aether/wayfinding'
-import {campus, sampleRequest} from '../src/campus.js'
+import {campus, places, sampleRequest} from '../src/campus.js'
 
 const engine = createEngine({...campus,request:sampleRequest})
 const trip = {from:'gate',to:'library'}
@@ -34,7 +34,7 @@ test('different campus endpoint, encoded IDs, optional fields and one point',asy
     Object.assign(route.from,{id:from,entrance:null,arrival:null})
     route.to.id = to
     route.geometry.coordinates.length = 1
-    return Response.json({status:'ok',route})
+    return Response.json({version:1,status:'ok',route})
   }
   assert.equal((await createEngine({endpoint,request}).route({from,to,stepFree:true})).from.id,from)
 })
@@ -53,13 +53,55 @@ test('reject malformed, mismatched, failed and unreachable results',async () => 
   ]) {
     const route = await engine.route(trip)
     edit(route)
-    const request = async () => Response.json({status:'ok',route})
+    const request = async () => Response.json({version:1,status:'ok',route})
     await assert.rejects(createEngine({...campus,request}).route(trip),{reason:'unreachable'})
   }
   for (const request of [async()=>new Response('<html>'),async()=>{throw Error('offline')}])
     await assert.rejects(createEngine({...campus,request}).route(trip),{reason:'unreachable'})
 })
 test('unknown failure reason preserves server message',async () => {
-  const request = async () => Response.json({status:'failed',reason:'new',message:'Path closed.'},{status:503})
+  const request = async () => Response.json({version:1,status:'failed',reason:'new',message:'Path closed.'},{status:503})
   await assert.rejects(createEngine({...campus,request}).route(trip),{reason:'new',message:'Path closed.'})
+})
+
+const answering = (body, init) => createEngine({...campus,request:async () => Response.json(body,init)})
+
+test('load places from the configured address and site',async () => {
+  assert.deepEqual(await engine.places(),places)
+  const urls = []
+  const other = createEngine({
+    endpoint:'https://other.invalid/walk/route', placesEndpoint:'https://other.invalid/walk/places',
+    site:'north', request:async url => { urls.push(url.href); return sampleRequest(url) }
+  })
+  await other.places()
+  await other.route(trip)
+  assert.deepEqual(urls,[
+    'https://other.invalid/walk/places?site=north',
+    'https://other.invalid/walk/route?from=gate&to=library&site=north'
+  ])
+  assert.deepEqual(await answering({version:1,status:'ok',places:[]}).places(),[])
+})
+test('refuse unsupported or missing versions for places and routes',async () => {
+  for (const version of [2,'1',undefined]) {
+    for (const status of ['ok','failed']) {
+      const other = answering({version,status,places,reason:'x',message:'y'})
+      await assert.rejects(other.places(),{reason:'unsupported_version'})
+      await assert.rejects(other.route(trip),{reason:'unsupported_version'})
+    }
+  }
+})
+test('failed place requests',async () => {
+  for (const body of [{},{version:1,status:'ok'},{version:1,status:'ok',places:[{id:'a'}]}])
+    await assert.rejects(answering(body).places(),{reason:'unreachable'})
+  await assert.rejects(answering({version:1,status:'ok',places},{status:500}).places(),{reason:'unreachable'})
+  await assert.rejects(answering({version:1,status:'failed',reason:'rate_limited',message:'Wait.'},
+    {status:429,headers:{'Retry-After':'7'}}).places(),{reason:'rate_limited',retryAfter:7})
+})
+test('give up on a server that never answers, and honor a cancelled request',async () => {
+  const silent = () => new Promise(() => {})
+  await assert.rejects(createEngine({...campus,request:silent,timeout:10}).places(),{reason:'unreachable'})
+  const stop = new AbortController()
+  const pending = createEngine({...campus,request:silent}).route(trip,stop.signal)
+  stop.abort()
+  await assert.rejects(pending,{name:'AbortError'})
 })

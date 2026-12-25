@@ -67,3 +67,49 @@ test('bundled walk on a narrow screen with a renamed campus', async t => {
   assert(!await p.isVisible('#error'))
   assert.deepEqual(errors,[])
 })
+
+test('configured server: search, retry and a changed directory', async t => {
+  const browser = await chromium.launch({channel:'chrome'})
+  t.after(() => browser.close())
+  const p = await browser.newPage({viewport:{width:320,height:640},hasTouch:true})
+  p.setDefaultTimeout(3000)
+  const errors = []
+  p.on('pageerror',e => errors.push(e.message))
+  let down = true
+  const places = [{id:'a',title:'North Hall',floor:null},{id:'b',title:'Pool',floor:'Level 2'}]
+  await p.route('**/*',async route => {
+    const url = new URL(route.request().url())
+    if (url.origin === 'https://campus.test') {
+      if (down) return route.abort()
+      const json = url.pathname === '/api/places' ? {version:1,status:'ok',places} :
+        {version:1,status:'failed',reason:'unknown_place',message:'That place is not listed.'}
+      return route.fulfill({json,headers:{'Access-Control-Allow-Origin':'*'}})
+    }
+    if (url.pathname === '/config.js') return route.fulfill({contentType:'text/javascript',
+      body:'export const config = {server:"https://campus.test/api",name:"Test Campus",site:null}'})
+    if (url.pathname === '/' ) {
+      const page = await readFile('www/index.html','utf8')
+      return route.fulfill({contentType:'text/html',body:page.replace("connect-src 'none'",'connect-src https://campus.test')})
+    }
+    await route.fulfill({path:'www'+url.pathname})
+  })
+  await p.goto('https://walk.test/')
+  await p.waitForSelector('#retry')
+  assert.match(await p.innerText('#error'),/cannot be reached/)
+  assert(await p.isDisabled('#find'))
+  down = false
+  await p.tap('#retry')
+  await p.waitForSelector('#find:enabled')
+  await p.fill('#to-search','level 2')
+  assert.deepEqual(await p.locator('#to option').allInnerTexts(),['Pool · Level 2'])
+  await p.fill('#to-search','zzz')
+  assert(await p.isDisabled('#find'))
+  await p.fill('#to-search','')
+  places[1] = {id:'c',title:'Gym',floor:null}
+  await p.selectOption('#to','b')
+  await p.tap('#find')
+  await p.waitForSelector('#error:has-text("not listed")')
+  assert.deepEqual(await p.locator('#to option').allInnerTexts(),['North Hall','Gym'])
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
+  assert.deepEqual(errors,[])
+})

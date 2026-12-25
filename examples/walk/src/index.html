@@ -18,13 +18,16 @@
 </div>
 <form>
 <div class="pair">
-<label>Start<select id="from"></select></label>
+<div class="field"><label for="from-search">Start</label><input type="search" id="from-search" placeholder="Search places" autocomplete="off"><select id="from" aria-label="Start"></select></div>
 <button id="swap" type="button" aria-label="Swap start and destination">⇅</button>
-<label>Destination<select id="to"></select></label>
+<div class="field"><label for="to-search">Destination</label><input type="search" id="to-search" placeholder="Search places" autocomplete="off"><select id="to" aria-label="Destination"></select></div>
 </div>
 <label class="toggle"><span>Step-free route<small>Avoid paths with stairs</small></span><input type="checkbox" id="free" role="switch"></label>
+<p id="status" role="status" hidden></p>
 <p id="error" role="alert" hidden></p>
-<button id="find">Show directions <span>→</span></button>
+<button id="retry" type="button" hidden>Try again</button>
+<button id="find" disabled>Show directions <span>→</span></button>
+<button id="refresh" type="button">Refresh places</button>
 </form>
 <p class="hint">Try Sun Terrace to see a closed path.</p>
 </section>

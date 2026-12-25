@@ -1,6 +1,6 @@
 # Aether Walk
 
-A fictional campus walk for testing [the shared engine](../../packages/engine) on both phones. All responses come from local files. The app uses no live campus service, map or positioning. It requests no camera, location or Bluetooth access.
+A campus walk for testing [the shared engine](../../packages/engine) on both phones. By default it shows a fictional campus whose responses come from local files. It can also read [a campus server](#connect-a-campus-server). The app uses no map or positioning. It requests no camera, location or Bluetooth access.
 
 ## Set up
 
@@ -32,6 +32,42 @@ The optional UI test uses an installed copy of Chrome. It intercepts requests lo
 5. Swap places. Confirm the walk now ends at Garden Gate.
 6. Choose Sun Terrace. Expect a helpful failure. Choose the same place twice and check the message. Switch back to two connected places and confirm the warning clears.
 
+## Connect a campus server
+
+Set the server's address when you build. It is the part before `/places` and `/route`.
+
+```sh
+AETHER_SERVER='https://example.org/!/aether-campus-wayfinding' AETHER_CAMPUS='Example Campus' npm run sync
+```
+
+`AETHER_SITE` names the site on a host that serves more than one campus. Build without `AETHER_SERVER` to return to the sample. The app reads the place list when it opens and when you tap **Refresh places**, so directory changes need no new build.
+
+## Test against a fictional server
+
+`npm run serve:test` serves the sample campus on port 8787 of this computer. For a USB-connected Android phone, forward the port and build for it.
+
+```sh
+adb reverse tcp:8787 tcp:8787
+AETHER_SERVER=http://localhost:8787 AETHER_CAMPUS='Test Campus' npm run sync
+```
+
+Android blocks plain `http`. For this test only, allow it in debug builds by creating `android/app/src/debug/AndroidManifest.xml`:
+
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application android:usesCleartextTraffic="true" />
+</manifest>
+```
+
+An iPhone cannot forward the port. Give it an `https` address that reaches the test server.
+
+Then check on each phone:
+
+1. Open the app. The places load and no permission prompt appears.
+2. Search for a place, choose two places and read the standard and step-free directions, with their warnings.
+3. Stop the server and tap **Show directions**. Expect a message and **Try again**. Start the server and try again.
+4. Rename a place in `src/campus.js`, restart the server and tap **Refresh places**.
+
 ## Change the sample
 
-Edit the campus name, place list and matching route responses in src/campus.js. Keep place IDs consistent in both directions. The example simulates the [route contract](../../docs/CONTRACT.md) with fixed responses. Coordinates are illustrative only. The sample blocks outbound web requests. Step changes are manual because the contract gives no position for individual steps.
+Edit the campus name, place list and matching route responses in src/campus.js. Keep place IDs consistent in both directions. The example simulates the [route contract](../../docs/CONTRACT.md) with fixed responses. Coordinates are illustrative only. The sample build blocks outbound web requests. Step changes are manual because the contract gives no position for individual steps.

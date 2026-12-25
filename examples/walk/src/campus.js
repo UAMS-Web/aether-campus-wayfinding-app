@@ -4,9 +4,11 @@ const library = {id:'library', title:'Library', entrance:'South doors', arrival:
 const terrace = {id:'terrace', title:'Sun Terrace', entrance:null, arrival:null, lat:0.0005, lng:0}
 export const campus = {
   name:'Linden College',
-  places:[gate,library,terrace],
-  endpoint:'https://example.invalid/!/aether-campus-wayfinding/route'
+  endpoint:'https://example.invalid/!/aether-campus-wayfinding/route',
+  placesEndpoint:'https://example.invalid/!/aether-campus-wayfinding/places'
 }
+export const places = [gate,library,terrace].map(({id,title,lat,lng}) =>
+  ({id, title, kind:'building', category:null, floor:null, lat, lng}))
 
 function fixture(from,to,step_free,distance,duration,notes,segments) {
   return {
@@ -50,12 +52,13 @@ const routes = [
 ]
 
 export async function sampleRequest(url) {
+  if (url.pathname.endsWith('/places')) return Response.json({version:1,status:'ok',places})
   const q = url.searchParams
   const free = q.get('step_free') === '1'
   const route = routes.find(r => r.from.id === q.get('from') && r.to.id === q.get('to') && r.step_free === free)
-  if (route) return Response.json({status:'ok',route})
+  if (route) return Response.json({version:1,status:'ok',route})
   const reason = free ? 'no_step_free_route' : 'no_route'
   const message = free ? 'No step-free route serves Sun Terrace. Choose another destination.' :
     'The path to Sun Terrace is closed. Try Garden Gate and Library.'
-  return Response.json({status:'failed',reason,message,directory_url:null},{status:404})
+  return Response.json({version:1,status:'failed',reason,message,directory_url:null},{status:404})
 }

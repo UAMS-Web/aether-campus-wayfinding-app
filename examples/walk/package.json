@@ -6,7 +6,8 @@
     "test": "node --test test/*.test.js",
     "build": "node build.js",
     "sync": "npm run build && cap sync",
-    "test:ui": "npm run build && node --test test/ui.js"
+    "test:ui": "npm run build && node --test test/ui.js",
+    "serve:test": "node test/server.js"
   },
   "dependencies": {
     "@aether/wayfinding": "file:../../packages/engine",
