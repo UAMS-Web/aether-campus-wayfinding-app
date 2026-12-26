@@ -154,6 +154,45 @@ test('bundled walk on a narrow screen with a renamed campus', async t => {
 
 import {testServer} from '../test-server.js'
 
+test('a closure is marked, explained in the key and named, and an unreadable one leaves the walk usable', async t => {
+  const browser = await chromium.launch({channel:'chrome'})
+  t.after(() => browser.close())
+  const at = [[-19.9992693,10],[-19.9983559,10]]
+  const good = [{name:'Library Stairs',geometry:{type:'LineString',coordinates:at}}]
+  for (const [closures, marks] of [[good,1], [[],0], ['broken',0], [[{name:'Library Stairs',geometry:{type:'LineString',coordinates:[at[0],null]}}],0]]) {
+    const p = await browser.newPage({viewport:{width:320,height:640},hasTouch:true})
+    p.setDefaultTimeout(3000)
+    const errors = []
+    p.on('pageerror',e => errors.push(e.message))
+    await p.route('**/*',async route => {
+      const url = new URL(route.request().url())
+      if (url.pathname === '/campus.js') {
+        const src = await readFile('www/campus.js','utf8')
+        const body = src.replace("Response.json({status:'ok',route})","Response.json({status:'ok',route:{...route,closures:"+JSON.stringify(closures)+'}})')
+        assert.notEqual(body, src)
+        return route.fulfill({contentType:'text/javascript',body})
+      }
+      await route.fulfill({path:'www'+(url.pathname === '/' ? '/index.html' : url.pathname)})
+    })
+    await p.goto('https://walk.test/')
+    await p.tap('#free')
+    await p.tap('#find')
+    await p.waitForSelector('#start')
+    for (const mark of ['crosses','icon','label']) assert.equal(await p.locator('#map .map-closed-'+mark).count(), marks, mark)
+    assert.equal(await p.isVisible('#key-closed'), marks === 1)
+    assert.equal(/closed/.test(await p.innerText('.key')), marks === 1)
+    assert.equal(await p.getAttribute('#map','aria-label'), 'Campus map of the walk from Garden Gate to Library'+(marks ? '. Closed: Library Stairs' : ''))
+    if (marks && process.env.SHOT) await p.locator('.map').screenshot({path:process.env.SHOT})
+    await p.tap('#start')
+    for (let i=0;i<4;i++) await p.tap('#next')
+    assert.equal(await p.innerText('#next'),'Finish')
+    assert.equal(/Closed: Library Stairs$/.test(await p.getAttribute('#map','aria-label')), marks === 1)
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
+    assert.deepEqual(errors,[])
+    await p.close()
+  }
+})
+
 test('written directions work when steps carry no usable coordinate', async t => {
   const browser = await chromium.launch({channel:'chrome'})
   t.after(() => browser.close())

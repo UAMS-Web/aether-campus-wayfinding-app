@@ -62,6 +62,16 @@ Status `200`, JSON ([`RouteController` 54-55][controller], [`Route` 65-89][route
 | `route.steps[].meters` | integer | The distance the step covers; `0` for the start and the arrival. The steps add up to `distance`. | [`Directions` 115-129][directions] |
 | `route.notes` | array of strings | What to know before setting out, such as a missing step-free entrance or steps on the way. May be empty. | [`Route` 76][route], [`RoutePlanner` 381-413][planner] |
 
+`route.closures` lists the closed walkways, connectors and entrances the route goes around, the same ones `notes` names, so a client can draw them ([`Route`](https://github.com/UAMS-Web/aether-campus-wayfinding/blob/ee3aa7224776915931ef0a62233da1867c96bb3f/src/Routing/Route.php)). Closures the route does not go around are not listed.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `route.closures` | array | Empty when no closure changes the route. An add-on older than `v0.2.0` does not send it. |
+| `route.closures[].name` | string or null | The feature's name, or `null` when it has none. |
+| `route.closures[].geometry` | object | A GeoJSON geometry with positions as `[longitude, latitude]`: a `LineString` or `MultiLineString` holding the whole walkway, or a `Point` for a connector or entrance. |
+
+The field is optional: a client shows the route as usual when it is missing or empty, and leaves out a closure it cannot read, which `notes` still names.
+
 `route.steps[].coordinate` is the index in `route.geometry.coordinates` where a step begins ([`Directions`](https://github.com/UAMS-Web/aether-campus-wayfinding/blob/eb73035bad46f614cb9f3cc9b925952dcc57e67b/src/Routing/Directions.php)). A step's part of the line ends where the next step begins. The field is optional: a client shows the written step when it is missing or unusable. It places a step on the line and does not say which step a person is on.
 
 The add-on can return a line of one position when both ends are the same walkway point, which GeoJSON does not allow ([#69](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/69)). A client should accept it without failing.

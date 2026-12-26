@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Campus wayfinding route contract
-  version: 2.0.0
+  version: 2.1.0
   summary: Walking routes between two places on a campus.
   description: >-
     The contract the campus wayfinding app depends on. The Statamic add-on
@@ -218,6 +218,48 @@ components:
           description: What to know before setting out. May be empty.
           items:
             type: string
+        closures:
+          type: array
+          description: >-
+            Optional. The closed features the route goes around, which `notes`
+            also names. Empty when no closure changes the route.
+          items:
+            $ref: '#/components/schemas/Closure'
+    Closure:
+      type: object
+      required: [name, geometry]
+      properties:
+        name:
+          type: [string, 'null']
+          description: The feature's name, or null when it has none.
+        geometry:
+          description: >-
+            The whole walkway as a line or lines, or the point of a connector
+            or entrance.
+          oneOf:
+            - type: object
+              required: [type, coordinates]
+              properties:
+                type: {const: LineString}
+                coordinates:
+                  type: array
+                  minItems: 2
+                  items: {$ref: '#/components/schemas/Position'}
+            - type: object
+              required: [type, coordinates]
+              properties:
+                type: {const: MultiLineString}
+                coordinates:
+                  type: array
+                  items:
+                    type: array
+                    minItems: 2
+                    items: {$ref: '#/components/schemas/Position'}
+            - type: object
+              required: [type, coordinates]
+              properties:
+                type: {const: Point}
+                coordinates: {$ref: '#/components/schemas/Position'}
     RouteEnd:
       type: object
       required: [id, title, entrance, arrival, lat, lng]
@@ -254,18 +296,20 @@ components:
             (UAMS-Web/aether-campus-wayfinding#69), so a client accepts one.
           minItems: 1
           items:
-            type: array
-            description: Longitude, then latitude.
-            prefixItems:
-              - type: number
-                minimum: -180
-                maximum: 180
-              - type: number
-                minimum: -90
-                maximum: 90
-            items: false
-            minItems: 2
-            maxItems: 2
+            $ref: '#/components/schemas/Position'
+    Position:
+      type: array
+      description: Longitude, then latitude.
+      prefixItems:
+        - type: number
+          minimum: -180
+          maximum: 180
+        - type: number
+          minimum: -90
+          maximum: 90
+      items: false
+      minItems: 2
+      maxItems: 2
     Step:
       type: object
       required: [instruction, meters]

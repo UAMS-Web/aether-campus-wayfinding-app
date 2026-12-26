@@ -58,6 +58,10 @@ input[type=search]{width:100%;padding:9px;font:16px system-ui;border:1px solid #
 .map-stairs{stroke:#6d6353}
 .map-ramp{stroke:#36685a}
 .map-over{stroke:#fff}
+.map-closed{stroke:#fff}
+.map-closed-crosses{stroke:#a3141b}
+.map-closed-icon{fill:#a3141b;stroke:#fff}
+.map-closed-bar{stroke:#fff}
 .map-fountain{fill:#8cc7e6;stroke:#1f6d96}
 .map-casing{stroke:#fff}
 .map-route{stroke:#124c41}
@@ -68,5 +72,6 @@ input[type=search]{width:100%;padding:9px;font:16px system-ui;border:1px solid #
 .map-end{fill:#8a3d0c;stroke:#fff}
 .map-label{fill:#153e36;stroke:#f7f7ef;paint-order:stroke;font-weight:650}
 .map-way-label{font-weight:450}
+.map-closed-label{fill:#a3141b;font-weight:800}
 .map-letter{fill:#fff;font-weight:800}
 .map-entrance{fill:#8a3d0c;font-weight:800}

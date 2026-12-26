@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {sections, projection, fitView, zoomView, panView, resizeView, walked, comesNear, createMap} from '@aether/wayfinding/map'
+import {sections, projection, fitView, zoomView, panView, resizeView, walked, comesNear, closures, spaced, createMap} from '@aether/wayfinding/map'
 import {campus, sampleRequest} from '../src/campus.js'
 import campusMap from '../src/campus-map.js'
 import {at} from '../src/linden.js'
@@ -132,6 +132,79 @@ test('an end is named unless its place already is, and another campus is not dra
   assert.deepEqual(svg.named('map-way'), [])
   assert.equal(svg.named('map-from')[0].textContent, 'Garden Gate')
   assert.equal(svg.named('map-to')[0].textContent, 'Library')
+})
+
+const closedWalk = closures => ({...walk({title:'Library'}, at(0,0), at(80,0), at(80,60), at(180,60)), closures})
+const stairs = {name:'Library Stairs', geometry:{type:'LineString', coordinates:[at(80,0), at(180,0)]}}
+const lift = {name:null, geometry:{type:'Point', coordinates:at(100,30)}}
+const marks = ['map-closed','map-closed-crosses','map-closed-icon','map-closed-bar','map-closed-label']
+const counts = svg => marks.map(name => svg.named(name).length)
+const spoken = svg => svg.attributes['aria-label']
+
+test('a closed line has crosses, an icon, a label and its name in the description', () => {
+  const svg = drawing(), map = createMap(svg, campusMap)
+  map.show(closedWalk([stairs]))
+  assert.deepEqual(counts(svg), [1,1,1,1,1])
+  assert.equal(svg.named('map-closed-label')[0].textContent, 'Closed')
+  assert(svg.named('map-closed-crosses')[0].attributes.d.split('M').length > 6)
+  const [x,y] = projection(campusMap.origin)(at(130,0)), icon = svg.named('map-closed-icon')[0].attributes
+  assert(Math.hypot(icon.cx - x, icon.cy - y) < 0.1, 'halfway along')
+  assert.equal(spoken(svg), 'Campus map of the walk from Garden Gate to Library. Closed: Library Stairs')
+  const xs = [...svg.named('map-closed-crosses')[0].attributes.d.matchAll(/M(\S+) /g)].map(m => (Number(m[1]) - icon.cx) * svg.clientWidth / svg.width())
+  assert(xs.some(d => d < -13) && xs.some(d => d > 56) && !xs.some(d => d > 0 && d < 50), 'crosses stay off the word')
+  map.highlight(0)
+  assert.match(spoken(svg), /step 1 .*\. Closed: Library Stairs$/)
+  map.show(closedWalk([]))
+  assert.deepEqual(counts(svg), [0,0,0,0,0], 'the next route has none')
+  map.show(closedWalk([stairs]))
+  map.clear()
+  assert.equal(spoken(svg), 'Campus map')
+  assert.deepEqual(svg.nodes, [])
+})
+
+test('a closed point has the icon and label, and closures with no name are still described', () => {
+  const svg = drawing(), map = createMap(svg, campusMap)
+  map.show(closedWalk([lift]))
+  assert.deepEqual(counts(svg), [0,0,1,1,1])
+  assert.match(spoken(svg), /Closed: a point with no name$/)
+  const parts = {name:' ', geometry:{type:'MultiLineString', coordinates:[[at(80,0), at(90,0)], [at(100,0), at(180,0)]]}}
+  map.show(closedWalk([parts, stairs, stairs]))
+  assert.deepEqual(counts(svg), [4,4,3,3,3])
+  assert.match(spoken(svg), /Closed: a path with no name, Library Stairs$/)
+})
+
+test('a closure is drawn on a route away from the bundled campus', () => {
+  const svg = drawing(), map = createMap(svg, campusMap)
+  map.show({...walk({title:'Library'}, at(5000,0), at(5100,0)),
+    closures:[{name:'Far Path', geometry:{type:'LineString', coordinates:[at(5000,20), at(5100,20)]}}]})
+  assert.deepEqual(svg.named('map-way'), [])
+  assert.deepEqual(counts(svg), [1,1,1,1,1])
+})
+
+test('a route with no closures draws and reads as before, and an unreadable one is left out', () => {
+  const svg = drawing(), map = createMap(svg, campusMap)
+  const shown = route => { map.show(route); return JSON.stringify([svg.nodes, svg.attributes]) }
+  const plain = walk({title:'Library'}, at(0,0), at(80,0), at(80,60), at(180,60)), before = shown(plain)
+  assert(!spoken(svg).includes('Closed'))
+  const line = coordinates => [{name:'Path', geometry:{type:'LineString', coordinates}}]
+  for (const bad of [undefined, null, [], 'x', 5, {}, [null], [5], [{}], [{name:'Path'}], [{name:'Path', geometry:null}],
+    [{name:'Path', geometry:{type:'Polygon', coordinates:[[at(0,0),at(1,0),at(1,1),at(0,0)]]}}],
+    [{name:'Path', geometry:{type:'Point', coordinates:null}}], [{name:'Path', geometry:{type:'Point', coordinates:['1',2]}}],
+    [{name:'Path', geometry:{type:'MultiLineString', coordinates:null}}], [{name:'Path', geometry:{type:'MultiLineString', coordinates:[null,[]]}}],
+    line(undefined), line([]), line([at(0,0)]), line([at(0,0),null]), line([at(0,0),[NaN,1]]), line([at(0,0),[0,91]])])
+    assert.equal(shown({...plain, closures:bad}), before, JSON.stringify(bad))
+  // One unreadable closure does not hide a good one, and a name that is not text is no name.
+  assert.deepEqual(closures(closedWalk([null, {...stairs, name:7}])), [{name:null, lines:[stairs.geometry.coordinates], point:null}])
+})
+
+test('crosses are evenly spaced around bends and only where the view is', () => {
+  const view = {x:-10, y:-10, w:120, h:120}
+  assert.deepEqual(spaced([[0,0],[25,0],[25,25]], 10, view), [[5,0],[15,0],[25,0],[25,10],[25,20]])
+  assert.deepEqual(spaced([[0,0],[0,0]], 10, view), [])
+  assert.deepEqual(spaced([[0,500],[100,500]], 10, view), [])
+  // Panning along a long line keeps the crosses where they were, and its length costs nothing.
+  const long = spaced([[-1e7,0],[1e7,0]], 10, view)
+  assert.deepEqual(long.map(p => Math.round(p[0]*1e6)/1e6), Array.from({length:12}, (_, i) => -5 + i*10))
 })
 
 test('after closing in on a long route, zooming out reaches the whole of it again', () => {
