@@ -173,7 +173,7 @@ The signal weakened at the greater separation on both devices. The distance esti
 
 #### Third phone: Galaxy S21
 
-A Samsung Galaxy S21 (SM-G991U, Android 15) ran the same spike code on 2026-12-26 (UTC), installed as a debug build with `./gradlew installDebug` and Temurin JDK 21. A Windows PC stood in for the beacon, advertising the UUID, major and minor above with a measured power of -59 dBm through `BluetoothLEAdvertisementPublisher`. No dedicated beacon was tested.
+A Samsung Galaxy S21 (SM-G991U, Android 15) ran the same spike code on 2026-12-26 (UTC), installed as a debug build with `./gradlew installDebug` and Temurin JDK 21. A Windows PC stood in for the beacon, advertising the UUID, major and minor above through `BluetoothLEAdvertisementPublisher`, on the Bluetooth radio of an MSI MPG Z590 Gaming Carbon WiFi motherboard. No dedicated beacon was tested.
 
 | Check | Result |
 | --- | --- |
@@ -182,14 +182,27 @@ A Samsung Galaxy S21 (SM-G991U, Android 15) ran the same spike code on 2026-12-2
 | Foreground ranging | PASS, matches in every run |
 | Stop ranging | PASS, no readings logged after each stop |
 
+##### First runs, with no antenna connected
+
+The motherboard's antenna was not connected, and the PC advertised a measured power of -59 dBm that had not been measured.
+
 | Separation | Run length | Matches | Signal (dBm) | Estimated distance, median and range | Classification |
 | --- | --- | --- | --- | --- | --- |
 | 3 ft (0.91 m) | 20 s | 16 | -93 to -76, median -77.5 | 3.21 m (3.11 to 4.27) | 16 far |
 | 16 ft (4.88 m) | 36 s | 12 | -95 to -89, median -92 | 9.61 m (8.46 to 12.07) | 12 far |
 
-The estimates were about 3.5 times the true distance at 3 ft and twice at 16 ft. The PC's real transmit power at 1 m was not measured, so the -59 dBm it advertised may account for part of the error. These figures do not compare with the phone transmitters above. Unlike the Moto G, which labeled 16 ft as near, the S21 labeled both distances far. This supports the decision not to act on a single estimate.
+The estimates were about 3.5 times the true distance at 3 ft and twice at 16 ft. Two earlier runs at distances that were not measured also matched: 43 times in 72 s and once in 8 s.
 
-Two earlier runs at distances that were not measured also matched: 43 times in 72 s and once in 8 s.
+##### Calibrated runs, with the antenna connected
+
+The supplied antenna was attached and stood on a desk. The phone was held upright at the antenna's height, with its back to the antenna. Two runs at 1 m (18 s and 38 s) gave 45 readings with a median of -41 dBm, and the PC then advertised -41 dBm as its measured power. Earlier 1 m runs with the phone resting on the desk had medians from -37 to -51 dBm and were not used.
+
+| Separation | Run length | Matches | Signal (dBm) | Estimated distance, median and range | Classification |
+| --- | --- | --- | --- | --- | --- |
+| 3 ft (0.91 m) | 36 s | 30 | -47 to -39, median -45 | 1.20 m (1.09 to 1.51) | 30 near |
+| 16 ft (4.88 m) | 33 s | 29 | -63 to -55, median -59 | 5.27 m (4.95 to 6.18) | 29 far |
+
+The median estimate was about 32% above the true distance at 3 ft and 8% above it at 16 ft. These are single runs at each distance, with one phone, position and room, and they do not establish how accurate ranging is elsewhere. Neither set of figures compares with the phone transmitters above. Unlike the Moto G, which labeled 16 ft as near, the S21 labeled it far. The spread within each run, and between positions at 1 m, supports the decision not to act on a single estimate.
 
 ### Follow-up
 
