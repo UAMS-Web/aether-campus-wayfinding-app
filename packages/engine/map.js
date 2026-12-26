@@ -58,36 +58,104 @@ function gap([px, py], line) {
   }))
 }
 
+const STEP = 0.25   // meters between the points of a route that are compared with a way
+const WINDOW = 1.5  // how far along a path its direction is read, so finely drawn points do not decide it
+const PARALLEL = Math.cos(10 * Math.PI / 180)
+
+// A path in meters that can be read by the distance along it.
+function measured(points) {
+  const at = [0]
+  for (let i = 1; i < points.length; i++) at.push(at[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]))
+  const length = at.at(-1)
+  // The segment holding a distance, and the fraction of the way along it.
+  const find = s => {
+    let low = 0, high = at.length - 2
+    while (low < high) {
+      const mid = (low + high + 1) >> 1
+      if (at[mid] <= s) low = mid
+      else high = mid - 1
+    }
+    return [low, Math.max(0, Math.min(1, (s - at[low]) / (at[low + 1] - at[low] || 1)))]
+  }
+  const point = (list, s) => {
+    const [i, t] = find(s)
+    return list[i].map((value, axis) => value + (list[i + 1][axis] - value) * t)
+  }
+  // The directions the path takes just before and just after a distance along it.
+  const directions = s => [[s - WINDOW * 2, s], [s, s + WINDOW * 2]].flatMap(([from, to]) => {
+    const [ax, ay] = point(points, Math.max(0, from)), [bx, by] = point(points, Math.min(length, to))
+    const size = Math.hypot(bx - ax, by - ay)
+    return size > 1e-6 ? [[(bx - ax) / size, (by - ay) / size]] : []
+  })
+  return {at, length, find, point, directions}
+}
+
 /**
- * The parts of the line that run along the way, as pairs of points. A segment of the line counts where
- * segments of the way lie beside it, so neither needs a point where the other begins or ends. What they
- * cover is joined first, and a stretch shorter than `within` meters and than half the segment is only a
- * touch. `project` turns positions into meters.
+ * The parts of the line that run along the way, each a line of its own. A point of the line counts where
+ * the way passes beside it heading the same way or the opposite one, so a path that only branches off or
+ * crosses does not, however finely either is drawn. A stretch shorter than `within` meters, or than half
+ * of a shorter line, is only a touch. `project` turns positions into meters.
  */
 export function walked(line, way, within = 1, project = point => point) {
-  const flat = way.map(project)
-  return line.slice(1).flatMap((end, i) => {
-    const start = line[i]
-    const [ax, ay] = project(start), [bx, by] = project(end)
-    const dx = bx - ax, dy = by - ay, length = Math.hypot(dx, dy)
-    if (!length) return []
-    // Fraction of the way along this segment of the line that is nearest to a point.
-    const along = ([px, py]) => Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (length * length)))
-    const between = t => t === 0 ? start : t === 1 ? end : start.map((value, axis) => value + (end[axis] - value) * t)
-    const beside = (t, side) => gap([ax + dx * t, ay + dy * t], side) <= within
-    const covered = []
-    for (const [low, high] of flat.slice(1).flatMap((to, j) => {
-      const side = [flat[j], to]
-      const [low, high] = side.map(along).sort((a, b) => a - b)
-      return high > low && beside(low, side) && beside(high, side) ? [[low, high]] : []
-    }).sort((a, b) => a[0] - b[0])) {
-      const last = covered.at(-1)
-      if (last && low <= last[1] + 1e-9) last[1] = Math.max(last[1], high)
-      else covered.push([low, high])
+  if (line.length < 2 || way.length < 2) return []
+  const flat = way.map(project), meters = line.map(project), route = measured(meters), side = measured(flat)
+  if (!route.length || !side.length) return []
+  const xs = flat.map(p => p[0]), ys = flat.map(p => p[1])
+  const box = [Math.min(...xs) - within, Math.min(...ys) - within, Math.max(...xs) + within, Math.max(...ys) + within]
+
+  function beside(s) {
+    const [x, y] = route.point(meters, s)
+    if (x < box[0] || y < box[1] || x > box[2] || y > box[3]) return false
+    let headings
+    return flat.slice(1).some((to, i) => {
+      const from = flat[i], dx = to[0] - from[0], dy = to[1] - from[1], size = Math.hypot(dx, dy)
+      if (!size) return false
+      const t = ((x - from[0]) * dx + (y - from[1]) * dy) / (size * size)
+      // Past either end of the way is not beside it.
+      if ((i === 0 && t * size < -0.001) || (i === flat.length - 2 && (t - 1) * size > 0.001)) return false
+      const near = Math.max(0, Math.min(1, t))
+      if (Math.hypot(x - from[0] - near * dx, y - from[1] - near * dy) > within) return false
+      // The segment being walked must not turn away from this one, as it does just past a corner.
+      const [k] = route.find(s), ex = meters[k + 1][0] - meters[k][0], ey = meters[k + 1][1] - meters[k][1]
+      if (Math.abs(ex * dx + ey * dy) < Math.hypot(ex, ey) * size * Math.SQRT1_2) return false
+      headings ??= route.directions(s)
+      return side.directions(side.at[i] + near * size)
+        .some(([u, v]) => headings.some(([p, q]) => Math.abs(u * p + v * q) >= PARALLEL))
+    })
+  }
+
+  // Where between a point that counts and one that does not the change falls.
+  const edge = (inside, outside) => {
+    for (let i = 0; i < 12; i++) {
+      const mid = (inside + outside) / 2
+      if (beside(mid)) inside = mid
+      else outside = mid
     }
-    const least = Math.min(within, length / 2)
-    return covered.flatMap(([low, high]) => (high - low) * length > least ? [[between(low), between(high)]] : [])
-  })
+    return Math.round(inside * 100) / 100
+  }
+  const steps = Math.ceil(route.length / STEP)
+  const stops = [...new Set([...route.at, ...Array.from({length: steps + 1}, (_, i) => route.length * i / steps)])].sort((a, b) => a - b)
+  const runs = []
+  let start = null, last = 0
+  for (const s of stops) {
+    if (beside(s)) start ??= s === 0 ? 0 : edge(s, last)
+    else if (start !== null) {
+      runs.push([start, edge(last, s)])
+      start = null
+    }
+    last = s
+  }
+  if (start !== null) runs.push([start, route.length])
+
+  const least = Math.min(within, route.length / 2)
+  // The position at a distance along the line, in the line's own coordinates.
+  const position = s => {
+    const i = route.at.findIndex(d => Math.abs(d - s) < 0.02)
+    return i < 0 ? route.point(line, s) : line[i]
+  }
+  return runs.filter(([from, to]) => to - from > least + 0.01).map(([from, to]) => [
+    position(from), ...line.filter((_, i) => route.at[i] > from + 0.02 && route.at[i] < to - 0.02), position(to)
+  ])
 }
 
 // Whether two segments cross each other, which no distance from their ends shows.
@@ -119,6 +187,7 @@ export const panView = (view, dx, dy) => ({...view, x: view.x + view.w * dx, y: 
 export function createMap(svg, campus) {
   const project = projection(campus.origin)
   let route = null, parts = [], current = null, view = null, drawn = null
+  let over = []               // where the route runs along stairs and ramps, found once for each route
   let framed = null           // what the view was fitted to, until the visitor moves it
   const size = () => ({width: svg.clientWidth || 320, height: svg.clientHeight || 300})
   const shapes = () => [
@@ -206,8 +275,7 @@ export function createMap(svg, campus) {
     }
 
     // Drawn again over the route, which would otherwise hide them on the very paths being walked.
-    if (route) for (const way of local.ways) for (const part of walked(route.geometry.coordinates, way.line, 1, project))
-      mark({kind: way.kind, line: part}, ' map-over', 13)
+    if (route && local === campus) for (const way of over) mark(way, ' map-over', 13)
     for (const place of local.places) {
       const [x, y] = project(place.at)
       if (place.kind === 'fountain') node('circle', {class: 'map-fountain', cx: x, cy: y, r: 6 * px, 'stroke-width': 2 * px})
@@ -280,12 +348,15 @@ export function createMap(svg, campus) {
       route = next
       parts = sections(next)
       current = null
+      over = campus.ways.filter(way => way.kind === 'stairs' || way.kind === 'ramp').flatMap(way =>
+        walked(next.geometry.coordinates, way.line, 1, project).map(line => ({kind: way.kind, line})))
       describe()
       fit(next.geometry.coordinates.map(project))
     },
     clear() {
       route = current = view = drawn = framed = null
       parts = []
+      over = []
       pointers.clear()
       svg.replaceChildren()
       describe()

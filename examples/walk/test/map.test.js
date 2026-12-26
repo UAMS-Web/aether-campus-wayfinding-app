@@ -68,13 +68,34 @@ test('a campus is near a walk that passes any part of its features', () => {
   assert(comesNear([[-900,0],[900,0]], [[[0,-900],[0,900]]]))
 })
 
+const length = lines => lines.reduce((sum, line) =>
+  sum + line.slice(1).reduce((m, p, i) => m + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0), 0)
+// `count` steps of a straight line between two points.
+const fine = ([ax, ay], [bx, by], count) => Array.from({length:count+1}, (_, i) => [ax + (bx-ax)*i/count, ay + (by-ay)*i/count])
+
+test('a path that only branches off or crosses is not walked, however finely it is drawn', () => {
+  for (const degrees of [15, 20, 45, 80]) {
+    const x = Math.cos(degrees*Math.PI/180), y = Math.sin(degrees*Math.PI/180)
+    for (const way of [fine([0,0], [20*x,20*y], 100), fine([-20*x,-20*y], [20*x,20*y], 200)]) {
+      assert.deepEqual(walked([[-50,0],[50,0]], way), [], degrees + ' degrees, fine way')
+      assert.deepEqual(walked(fine([-50,0], [50,0], 500), [way[0], way.at(-1)]), [], degrees + ' degrees, fine route')
+    }
+  }
+})
+
+test('stairs that drift from the line, or are split by one of its points, are marked', () => {
+  for (const way of [[[0,0],[100,1.5]], fine([0,0], [100,1.5], 100)])
+    assert(Math.abs(length(walked([[0,0],[100,0]], way)) - 100/1.5) < 0.1)
+  assert.deepEqual(walked([[0,0],[10,0],[20,0]], [[9.1,0],[10.9,0]]), [[[9.1,0],[10,0],[10.9,0]]])
+})
+
 test('stairs are walked though the line has no point where they begin or end', () => {
   assert.deepEqual(walked([[0,0],[200,0]], [[80,0],[180,0]]), [[[80,0],[180,0]]])
   assert.deepEqual(walked([[100,0],[0,0]], [[40,0],[60,0]]), [[[60,0],[40,0]]])
   // A ramp drawn with points closer together than the tolerance, straight and curved.
   for (const way of [Array.from({length:21}, (_, i) => [i*0.8,0]),
     Array.from({length:33}, (_, i) => [10*Math.sin(i/32*Math.PI/2), 10*Math.cos(i/32*Math.PI/2)])])
-    assert.equal(walked(way, way).length >= way.length - 1, true)
+    assert(length(walked(way, way)) > length([way]) - 0.01)
   // One segment over many short ones is one stretch, and slivers at either end are not lost.
   assert.deepEqual(walked([[0,0],[16,0]], Array.from({length:21}, (_, i) => [i*0.8,0])), [[[0,0],[16,0]]])
   assert.deepEqual(walked([[0,0],[10,0]], [[0,0],[0.3,0],[9.8,0],[10,0]]), [[[0,0],[10,0]]])
