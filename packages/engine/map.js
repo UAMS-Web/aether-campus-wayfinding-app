@@ -4,6 +4,7 @@
 const SVG = 'http://www.w3.org/2000/svg'
 const SMALLEST = 40   // the narrowest view in meters
 const LARGEST = 2000  // the widest
+const CLOSE = 40    // how far a path's name can be from a route end and still name it
 const NEAR = 200      // how close a route must come to a campus feature to be on that campus
 
 export function projection([lng0, lat0]) {
@@ -59,8 +60,9 @@ function gap([px, py], line) {
 
 /**
  * The parts of the line that run along the way, as pairs of points. A segment of the line counts where
- * it overlaps a segment of the way for more than `within` meters, so neither needs a point where the
- * other begins or ends. `project` turns positions into meters.
+ * segments of the way lie beside it, so neither needs a point where the other begins or ends. What they
+ * cover is joined first, and a stretch shorter than `within` meters and than half the segment is only a
+ * touch. `project` turns positions into meters.
  */
 export function walked(line, way, within = 1, project = point => point) {
   const flat = way.map(project)
@@ -72,12 +74,19 @@ export function walked(line, way, within = 1, project = point => point) {
     // Fraction of the way along this segment of the line that is nearest to a point.
     const along = ([px, py]) => Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (length * length)))
     const between = t => t === 0 ? start : t === 1 ? end : start.map((value, axis) => value + (end[axis] - value) * t)
-    return flat.slice(1).flatMap((to, j) => {
+    const beside = (t, side) => gap([ax + dx * t, ay + dy * t], side) <= within
+    const covered = []
+    for (const [low, high] of flat.slice(1).flatMap((to, j) => {
       const side = [flat[j], to]
       const [low, high] = side.map(along).sort((a, b) => a - b)
-      const beside = t => gap([ax + dx * t, ay + dy * t], side) <= within
-      return (high - low) * length > within && beside(low) && beside(high) ? [[between(low), between(high)]] : []
-    })
+      return high > low && beside(low, side) && beside(high, side) ? [[low, high]] : []
+    }).sort((a, b) => a[0] - b[0])) {
+      const last = covered.at(-1)
+      if (last && low <= last[1] + 1e-9) last[1] = Math.max(last[1], high)
+      else covered.push([low, high])
+    }
+    const least = Math.min(within, length / 2)
+    return covered.flatMap(([low, high]) => (high - low) * length > least ? [[between(low), between(high)]] : [])
   })
 }
 
@@ -111,7 +120,6 @@ export function createMap(svg, campus) {
   const project = projection(campus.origin)
   let route = null, parts = [], current = null, view = null, drawn = null
   let framed = null           // what the view was fitted to, until the visitor moves it
-  let widest = LARGEST        // how far out the visitor can zoom
   const size = () => ({width: svg.clientWidth || 320, height: svg.clientHeight || 300})
   const shapes = () => [
     ...campus.areas.map(a => [...a.ring, a.ring[0]]), ...campus.ways.map(w => w.line), ...campus.places.map(p => [p.at])
@@ -121,9 +129,14 @@ export function createMap(svg, campus) {
     const {width, height} = size()
     framed = positions
     view = fitView(positions, width / height)
-    widest = Math.max(LARGEST, view.w)
     drawn = {width, height}
     draw()
+  }
+
+  // How far out the visitor can zoom: never less than the whole route on this screen.
+  function widest() {
+    const {width, height} = size()
+    return route ? Math.max(LARGEST, fitView(route.geometry.coordinates.map(project), width / height).w) : LARGEST
   }
 
   function node(name, attributes, text) {
@@ -144,10 +157,8 @@ export function createMap(svg, campus) {
     if (!view) return
     const now = size()
     // A view the visitor has not moved is fitted again, so turning the screen crops nothing.
-    if (drawn && (drawn.width !== now.width || drawn.height !== now.height)) {
+    if (drawn && (drawn.width !== now.width || drawn.height !== now.height))
       view = framed ? fitView(framed, now.width / now.height) : resizeView(view, drawn, now)
-      if (framed) widest = Math.max(LARGEST, view.w)
-    }
     drawn = now
     const px = view.w / now.width   // meters per screen pixel, so lines and text keep their size
     const local = onCampus() ? campus : {areas: [], ways: [], places: []}
@@ -214,10 +225,14 @@ export function createMap(svg, campus) {
       node('rect', {class: 'map-end', x: ex - 9 * px, y: ey - 9 * px, width: 18 * px, height: 18 * px, 'stroke-width': 2 * px})
       label(line.at(-1), 'B', 'map-letter', 4)
       // An end with no named entrance already has its place label, unless this campus is not drawn.
-      const labeled = new Set([...local.areas, ...local.ways, ...local.places].map(feature => feature.label))
-      const name = end => end.entrance || (labeled.has(end.title) ? '' : end.title)
-      if (name(route.from)) label(line[0], name(route.from), 'map-label map-entrance map-from', 38)
-      if (name(route.to)) label(line.at(-1), name(route.to), 'map-label map-entrance map-to', 25)
+      const labeled = new Set([...local.areas, ...local.places].map(feature => feature.label))
+      // A path is named at its middle, which counts only when that is close to the end in question.
+      const close = (a, b) => { const [ax, ay] = project(a), [bx, by] = project(b); return Math.hypot(ax - bx, ay - by) < CLOSE }
+      const named = (end, at) => labeled.has(end.title) || local.ways.some(way => way.label === end.title && close(middle(way.line), at))
+      const name = (end, at) => end.entrance || (named(end, at) ? '' : end.title)
+      const from = name(route.from, line[0]), to = name(route.to, line.at(-1))
+      if (from) label(line[0], from, 'map-label map-entrance map-from', 38)
+      if (to) label(line.at(-1), to, 'map-label map-entrance map-to', 25)
     }
   }
 
@@ -249,7 +264,7 @@ export function createMap(svg, campus) {
       framed = null
       view = panView(view, (before.x - after.x) / width, (before.y - after.y) / height)
       if (before.distance && after.distance)
-        view = zoomView(view, after.distance / before.distance, (after.x - box.left) / width, (after.y - box.top) / height, widest)
+        view = zoomView(view, after.distance / before.distance, (after.x - box.left) / width, (after.y - box.top) / height, widest())
     } else if (pointers.size === 1) {
       framed = null
       view = panView(view, (last.x - event.clientX) / width, (last.y - event.clientY) / height)
@@ -287,9 +302,9 @@ export function createMap(svg, campus) {
     },
     canFitStep: () => current !== null && Boolean(parts[current]),
     zoom(factor) {
-      const next = view && zoomView(view, factor, 0.5, 0.5, widest)
+      const next = view && zoomView(view, factor, 0.5, 0.5, widest())
       // A zoom already at its limit moves nothing, so the view still counts as fitted.
-      if (next && next.w !== view.w) { framed = null; view = next; draw() }
+      if (next && Math.abs(next.w - view.w) > 1e-6) { framed = null; view = next; draw() }
     },
     pan(dx, dy) { if (view) { framed = null; view = panView(view, dx, dy); draw() } }
   }

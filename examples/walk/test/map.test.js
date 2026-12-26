@@ -54,6 +54,7 @@ test('only the parts of a line that run along a way count as walked', () => {
   assert.deepEqual(walked(line, [[80,-60],[80,0]]), [[[80,0],[80,-60]]])
   assert.deepEqual(walked([[60,0],[100,0],[100,-50]], [[0,0],[100,0]]), [[[60,0],[100,0]]])
   // A way beside the line, branching off it, or crossing it is not walked.
+  assert.deepEqual(walked([[0,0],[80,0]], [[79.5,0],[180,0]]), [], 'half a metre in common is a touch')
   for (const way of [[[80,0],[180,0]], [[0,-60],[80,-60]], [[0,-4],[80,-4]], [[40,0],[40,-8]], [[40,30],[40,-30]]])
     assert.deepEqual(walked(line, way), [], JSON.stringify(way))
 })
@@ -70,6 +71,13 @@ test('a campus is near a walk that passes any part of its features', () => {
 test('stairs are walked though the line has no point where they begin or end', () => {
   assert.deepEqual(walked([[0,0],[200,0]], [[80,0],[180,0]]), [[[80,0],[180,0]]])
   assert.deepEqual(walked([[100,0],[0,0]], [[40,0],[60,0]]), [[[60,0],[40,0]]])
+  // A ramp drawn with points closer together than the tolerance, straight and curved.
+  for (const way of [Array.from({length:21}, (_, i) => [i*0.8,0]),
+    Array.from({length:33}, (_, i) => [10*Math.sin(i/32*Math.PI/2), 10*Math.cos(i/32*Math.PI/2)])])
+    assert.equal(walked(way, way).length >= way.length - 1, true)
+  // One segment over many short ones is one stretch, and slivers at either end are not lost.
+  assert.deepEqual(walked([[0,0],[16,0]], Array.from({length:21}, (_, i) => [i*0.8,0])), [[[0,0],[16,0]]])
+  assert.deepEqual(walked([[0,0],[10,0]], [[0,0],[0.3,0],[9.8,0],[10,0]]), [[[0,0],[10,0]]])
 })
 
 // Enough of an svg element for createMap to draw into.
@@ -147,11 +155,38 @@ test('pinching out after closing in reaches the whole of a long route', () => {
   assert(near(svg.width(), whole), svg.width()+' '+whole)
 })
 
-test('an end named like a path is not written twice', () => {
-  const svg = drawing(), map = createMap(svg, campusMap)
-  const path = campusMap.ways.find(way => way.label).label
-  map.show(walk({title:path}, at(0,0), at(80,0)))
+test('a path name stands in for an end only when written near it', () => {
+  const origin = [0,0], metre = 1/111320
+  const campus = {origin, areas:[], places:[], ways:[{label:'Bell Walk', kind:'path', line:[[0,0],[500*metre,0]]}]}
+  const svg = drawing(), map = createMap(svg, campus)
+  map.show(walk({title:'Bell Walk'}, [0,0], [250*metre,0]))
   assert.deepEqual(svg.named('map-to'), [])
+  map.show(walk({title:'Bell Walk'}, [0,0], [500*metre,0]))
+  assert.equal(svg.named('map-to')[0].textContent, 'Bell Walk')
+})
+
+test('the whole route stays in reach after the screen is turned or one step is fitted', () => {
+  const svg = drawing(), map = createMap(svg, campusMap)
+  ;[svg.clientWidth, svg.clientHeight] = [320, 640]
+  map.show({...walk({title:'Library'}, at(0,0), at(0,3000)), steps:[{coordinate:0},{coordinate:1}]})
+  const metres = () => Number(svg.attributes.viewBox.split(' ')[3])
+  map.zoom(1.5)
+  turn(svg, map)
+  for (let i = 0; i < 12; i++) map.zoom(1/1.5)
+  assert(metres() >= 3000, 'after turning: ' + metres())
+  map.highlight(1); map.fitStep()
+  for (let i = 0; i < 16; i++) map.zoom(1/1.5)
+  assert(metres() >= 3000, 'after a step: ' + metres())
+})
+
+test('rounding at the closest zoom does not stop a refit', () => {
+  const svg = drawing(), map = createMap(svg, campusMap)
+  ;[svg.clientWidth, svg.clientHeight] = [300, 246]
+  map.show({...walk({title:'Library'}, at(0,0), at(80,0)), steps:[{coordinate:1}]})
+  map.highlight(0); map.fitStep()
+  map.zoom(1.5)
+  turn(svg, map)
+  assert(near(svg.width(), 40), String(svg.width()))
 })
 
 test('the map names all six places and the sample walks follow its paths', async () => {
