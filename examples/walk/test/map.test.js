@@ -195,23 +195,44 @@ test('a closed path never covers the route or puts crosses on it', () => {
   assert(crosses(svg).length > 2 && crosses(svg).every(([, y]) => y - ramp > 5 * px))
 })
 
-test('the closed sign stays on screen, keeps its size and is clear of the route ends', () => {
-  const svg = drawing(), map = createMap(svg, campusMap)
-  const sign = () => svg.named('map-closed-icon')[0].attributes, px = () => svg.width() / svg.clientWidth
-  const inView = () => {
-    const [x, y, w, h] = svg.attributes.viewBox.split(' ').map(Number), {cx, cy} = sign()
-    return cx > x && cx + 50 * px() < x + w && cy > y && cy < y + h
+test('the closed sign and its word are on screen, clear of both route ends and on the closed path', () => {
+  const svg = drawing(), map = createMap(svg, campusMap), project = projection(campusMap.origin)
+  svg.clientWidth = 340; svg.clientHeight = 300
+  const px = () => svg.width() / svg.clientWidth, sign = () => svg.named('map-closed-icon')[0].attributes
+  const check = (name, coordinates, geometry) => {
+    map.show({...walk({title:'Library'}, ...coordinates.map(p => at(...p))), closures:[{name, geometry}]})
+    const {cx, cy} = sign(), word = svg.named('map-closed-label')[0].attributes, tx = (word.x - cx)/px(), ty = (word.y - cy)/px()
+    const from = {start:0, end:-38, middle:-19}[word['text-anchor']]
+    const [x, y, w, h] = svg.attributes.viewBox.split(' ').map(Number)
+    // The icon, and the word as wide as Chrome draws it.
+    const boxes = [[-9, 9, -9, 9], [tx + from, tx + from + 38, ty - 9, ty + 2]].map(([a, b, c, d]) => [cx + a*px(), cx + b*px(), cy + c*px(), cy + d*px()])
+    for (const [l, r, t, b] of boxes) {
+      assert(l >= x && r <= x + w && t >= y && b <= y + h, name + ' on screen')
+      for (const end of [coordinates[0], coordinates.at(-1)]) {
+        const [ex, ey] = project(at(...end)), half = 9 * px()
+        assert(r <= ex - half || l >= ex + half || b <= ey - half || t >= ey + half, name + ' clear of the markers')
+      }
+    }
+    return [cx, cy]
   }
-  map.show(closedWalk([closedLine(at(80,0), at(180,0), at(900,0))]))
-  assert(inView(), 'its middle is off screen')
+  const path = (...points) => closedLine(...points.map(p => at(...p))).geometry
+  const detour = [[0,0],[80,0],[80,60],[180,60]]
+  check('middle off screen', detour, path([80,0],[180,0],[900,0]))
+  check('only at the edge', detour, path([215,60],[215,-900]))
+  check('beside the end', [[0,0],[130,0],[130,60],[180,60],[180,0]], path([130,0],[180,0]))
+  // Leaving the start away from the route, the sign stays on the closed path.
+  const [west] = check('short, at the start', [[0,0],[180,0]], path([0,0],[-60,0]))
+  assert(west < project(at(0,0))[0])
+  // A closed point under a marker goes to a side the route does not take.
+  for (const end of [[0,0],[180,60]]) {
+    const point = {type:'Point', coordinates:at(...end)}
+    const spot = check('point at an end', detour, point)
+    const [ex, ey] = project(at(...end)), inward = end[0] ? -1 : 1
+    assert(!((spot[0] - ex) * inward > 1 && Math.abs(spot[1] - ey) < 1), 'off the route')
+  }
   assert(near(sign().r / px(), 9))
   map.zoom(3)
   assert(near(sign().r / px(), 9), 'after zooming')
-  for (const end of [at(0,0), at(180,60)]) {
-    map.show(closedWalk([{name:'Lift', geometry:{type:'Point', coordinates:end}}]))
-    const [x, y] = projection(campusMap.origin)(end)
-    assert(Math.hypot(sign().cx - x, sign().cy - y) > 18 * px(), 'clear of the marker')
-  }
 })
 
 test('a very long closure draws only the crosses on screen', () => {

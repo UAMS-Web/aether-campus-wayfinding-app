@@ -200,16 +200,32 @@ function halfway(lines) {
   return line[0]
 }
 
-// Where a closure's icon goes: its middle, or the middle of its longest segment in view when that is off screen.
-function anchor({lines, at}, view) {
-  const holds = ([x, y]) => x >= view.x && x <= view.x + view.w && y >= view.y && y <= view.y + view.h
-  if (holds(at)) return at
-  let best = at, most = -1
-  for (const line of lines) for (const [i, a] of line.slice(0, -1).entries()) {
-    const b = line[i + 1], seen = within(a, b, view)
-    if (!seen) continue
-    const length = (seen[1] - seen[0]) * Math.hypot(b[0] - a[0], b[1] - a[1]), t = (seen[0] + seen[1]) / 2
-    if (length > most) [best, most] = [[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], length]
+// Where the word "Closed" can go around its icon, in pixels from it: the text's anchor and the box it fills.
+const WORDS = [
+  {anchor: 'start', x: 13, y: 4, box: [12, 52, -7, 7]},
+  {anchor: 'end', x: -13, y: 4, box: [-52, -12, -7, 7]},
+  {anchor: 'middle', x: 0, y: 22, box: [-20, 20, 11, 25]},
+  {anchor: 'middle', x: 0, y: -14, box: [-20, 20, -25, -11]}
+]
+
+// Where a closure's sign goes and which way its word is: the first place that is on screen, clear of the
+// markers at the route's ends and off the route, or the best there is. `places` are in order of preference.
+function placeSign(places, view, px, walking) {
+  const ends = [walking[0], walking.at(-1)].filter(Boolean)
+  // Whether a box around the place, in pixels from it, is in view and clear of both markers.
+  const fits = ([x, y], [left, right, top, bottom]) => {
+    const [l, r, t, b] = [x + left * px, x + right * px, y + top * px, y + bottom * px]
+    return l >= view.x && r <= view.x + view.w && t >= view.y && b <= view.y + view.h &&
+      !ends.some(([ex, ey]) => l < ex + 10 * px && r > ex - 10 * px && t < ey + 10 * px && b > ey - 10 * px)
+  }
+  let best = null, least = Infinity
+  for (const at of places) {
+    const icon = (fits(at, [-10, 10, -10, 10]) ? 0 : 4) + (walking.length && gap(at, walking) < 12 * px ? 1 : 0)
+    for (const word of WORDS) {
+      const cost = icon + (fits(at, word.box) ? 0 : 2)
+      if (cost < least) [best, least] = [{at, word}, cost]
+      if (!cost) return best
+    }
   }
   return best
 }
@@ -346,22 +362,21 @@ export function createMap(svg, campus) {
     // A closure comes with the route, so it is drawn even where the campus is not. Crosses, an icon and
     // a word mark it, so it is told apart from stairs and ramps without color.
     const walking = route ? route.geometry.coordinates.map(project) : []
-    // Room for the icon and the word at the edges of the screen.
-    const room = {x: view.x + 12 * px, y: view.y + 12 * px, w: view.w - 68 * px, h: view.h - 24 * px}
-    const signs = closed.map(closure => {
-      const [x, y] = anchor(closure, room)
-      // Beside a route end, whose own marker would cover it.
-      const end = [walking[0], walking.at(-1)].find(p => p && Math.hypot(p[0] - x, p[1] - y) < 20 * px)
-      return end ? [end[0] + 22 * px, end[1]] : [x, y]
-    })
-    for (const [i, {lines}] of closed.entries()) {
-      const [x, y] = signs[i]
-      for (const line of lines) {
-        const arm = 4 * px
-        // None behind the icon and the word, which would be hard to read over them, nor on the way being walked.
-        const clear = ([cx, cy]) => (cx < x - 13 * px || cx > x + 56 * px || Math.abs(cy - y) > 11 * px) &&
-          gap([cx, cy], walking) > 5 * px
-        const crosses = spaced(line, 15 * px, view).filter(clear).map(([cx, cy]) =>
+    const signs = []
+    for (const {lines, at} of closed) {
+      const [mx, my] = at, off = ([x, y]) => Math.hypot(x - mx, y - my)
+      // None on the way being walked.
+      const spots = lines.map(line => spaced(line, 15 * px, view).filter(spot => gap(spot, walking) > 5 * px))
+      const places = lines.length ? [at, ...spots.flat().sort((p, q) => off(p) - off(q))] :
+        [[0, 0], [22, 0], [-22, 0], [0, 22], [0, -22]].map(([dx, dy]) => [mx + dx * px, my + dy * px])
+      const sign = placeSign(places, view, px, walking), [x, y] = sign.at
+      signs.push(sign)
+      const arm = 4 * px
+      // Nor behind the icon and the word, which would be hard to read over them.
+      const clear = ([cx, cy]) => [[-10, 10, -10, 10], sign.word.box].every(([left, right, top, bottom]) =>
+        cx + arm <= x + left * px || cx - arm >= x + right * px || cy + arm <= y + top * px || cy - arm >= y + bottom * px)
+      for (const spot of spots) {
+        const crosses = spot.filter(clear).map(([cx, cy]) =>
           `M${cx - arm} ${cy - arm}L${cx + arm} ${cy + arm}M${cx - arm} ${cy + arm}L${cx + arm} ${cy - arm}`).join('')
         if (crosses) node('path', {class: 'map-closed-crosses', d: crosses, fill: 'none', 'stroke-width': 2 * px})
       }
@@ -373,8 +388,9 @@ export function createMap(svg, campus) {
     for (const way of local.ways) if (way.label) label(middle(way.line), way.label, 'map-label map-way-label', way.below ? 17 : -8, way.dx ?? 0)
     for (const place of local.places) if (place.label) label(place.at, place.label, 'map-label', place.dy ?? -11, place.dx ?? 0)
     // Beside the icon, clear of a path's own name above or below it.
-    for (const [x, y] of signs) node('text', {
-      class: 'map-label map-closed-label', x: x + 13 * px, y: y + 4 * px, 'font-size': 11 * px, 'stroke-width': 3 * px, 'text-anchor': 'start'
+    for (const {at: [x, y], word} of signs) node('text', {
+      class: 'map-label map-closed-label', x: x + word.x * px, y: y + word.y * px, 'font-size': 11 * px, 'stroke-width': 3 * px,
+      'text-anchor': word.anchor
     }, 'Closed')
 
     if (route) {
