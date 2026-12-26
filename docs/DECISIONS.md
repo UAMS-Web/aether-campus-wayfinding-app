@@ -209,3 +209,19 @@ The median estimate was about 32% above the true distance at 3 ft and 8% above i
 [Issue #10](https://github.com/UAMS-Web/aether-campus-wayfinding-app/issues/10) covers the first shared engine package and a sample trip from Garden Gate to Library. Use fictional places and the [route contract](CONTRACT.md). Keep manual directions usable without sensor permissions.
 
 Sources, read on 2026-12-25: [Capacitor 9 upgrade guide](https://capacitorjs.com/docs/updating/9-0), [Google Play target API level](https://developer.android.com/google/play/requirements/target-sdk), [16 KB page sizes](https://developer.android.com/guide/practices/page-sizes), [Apple upcoming requirements](https://developer.apple.com/news/upcoming-requirements/), [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/).
+
+## Closed paths on the campus map (issue #22)
+
+**Accepted 2026-12-26.** The route response carries the name and geometry of each closure the route detours around, a note in `notes` names it, and the app marks it with a pattern, an icon, a label and words for a screen reader ([#22](https://github.com/UAMS-Web/aether-campus-wayfinding-app/issues/22)).
+
+Before this decision the add-on left a feature flagged `closed` out of the graph it plans over, so no response named a closure and a detour read like any other route.
+
+| Question | Decision | Rejected |
+| --- | --- | --- |
+| Where the app learns of a closure | A field on the route response, which stays current with the path data | A separate closures endpoint (another request and rate limit). Closures bundled in the app (stale until the next build). |
+| What a detour says | A plain note naming the closed walkway, carried in `notes`, which the app already shows | A note listing every closure whatever the route (noisy). Saying nothing (the detour stays unexplained). |
+| How a closed path is marked | Stripes or X marks on the path, a closed icon, a "Closed" label, a key entry and the closure named in the map's screen-reader description | An icon and label with no pattern. Text with no drawn mark. |
+
+Naming a closure needs a second search over a graph that keeps closed features; its cost is to be measured when built. A closure has no reason or end date to show, because the add-on reads no such field. Whether to show a closure the current route does not avoid is not decided.
+
+The work is tracked in [aether-campus-wayfinding#121](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/121) (the note), [aether-campus-wayfinding#122](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/122) (the response field) and [#23](https://github.com/UAMS-Web/aether-campus-wayfinding-app/issues/23) (the app and the route contract). None needs a wiki change.
