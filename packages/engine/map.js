@@ -40,24 +40,36 @@ export function fitView(points, aspect, margin = 0.27) {
 }
 
 /** Zoom by a factor above 1 to close in, holding the point at fractions (fx, fy) of the view still. */
-export function zoomView(view, factor, fx = 0.5, fy = 0.5) {
+export function zoomView(view, factor, fx = 0.5, fy = 0.5, widest = LARGEST) {
   // A long route can fit wider than the usual limit, and zooming out from it must not zoom in.
-  const w = Math.min(Math.max(view.w / factor, Math.min(SMALLEST, view.w)), Math.max(LARGEST, view.w))
+  const w = Math.min(Math.max(view.w / factor, Math.min(SMALLEST, view.w)), Math.max(widest, view.w))
   const h = w * view.h / view.w
   return {x: view.x + (view.w - w) * fx, y: view.y + (view.h - h) * fy, w, h}
 }
 
-/** Whether the line walks along the way: the middle of each of the way's parts lies on the line. Meters. */
-export function follows(line, way, within = 5) {
-  const off = ([px, py], [ax, ay], [bx, by]) => {
+// Distance from a point to a line of one or more positions, in meters.
+function gap([px, py], line) {
+  return Math.min(...line.map(([ax, ay], i) => {
+    const [bx, by] = line[i + 1] ?? line[i]
     const dx = bx - ax, dy = by - ay
     const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)))
     return Math.hypot(px - ax - t * dx, py - ay - t * dy)
-  }
-  return way.slice(1).every((end, i) => {
-    const middle = [(way[i][0] + end[0]) / 2, (way[i][1] + end[1]) / 2]
-    return line.some((point, j) => off(middle, point, line[j + 1] ?? point) <= within)
+  }))
+}
+
+/** The parts of the line that run along the way, as pairs of points. Meters. */
+export function walked(line, way, within = 1) {
+  return line.slice(1).flatMap((end, i) => {
+    const start = line[i]
+    const middle = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2]
+    const moves = start[0] !== end[0] || start[1] !== end[1]
+    return moves && [start, middle, end].every(point => gap(point, way) <= within) ? [[start, end]] : []
   })
+}
+
+/** Whether the line and any of the shapes pass within a distance of each other. Meters. */
+export function comesNear(line, shapes, within = NEAR) {
+  return shapes.some(shape => line.some(point => gap(point, shape) < within) || shape.some(point => gap(point, line) < within))
 }
 
 /** Give the view a new screen size, keeping its center and scale. */
@@ -77,14 +89,18 @@ export const panView = (view, dx, dy) => ({...view, x: view.x + view.w * dx, y: 
 export function createMap(svg, campus) {
   const project = projection(campus.origin)
   let route = null, parts = [], current = null, view = null, drawn = null
+  let framed = null           // what the view was fitted to, until the visitor moves it
+  let widest = LARGEST        // how far out the visitor can zoom
   const size = () => ({width: svg.clientWidth || 320, height: svg.clientHeight || 300})
-  const campusPoints = () => [
-    ...campus.areas.flatMap(a => a.ring), ...campus.ways.flatMap(w => w.line), ...campus.places.map(p => p.at)
-  ].map(project)
+  const shapes = () => [
+    ...campus.areas.map(a => [...a.ring, a.ring[0]]), ...campus.ways.map(w => w.line), ...campus.places.map(p => [p.at])
+  ].map(shape => shape.map(project))
 
   function fit(positions) {
     const {width, height} = size()
+    framed = positions
     view = fitView(positions, width / height)
+    widest = Math.max(LARGEST, view.w)
     drawn = {width, height}
     draw()
   }
@@ -99,15 +115,16 @@ export function createMap(svg, campus) {
 
   // A route far from the campus belongs to another one, so this campus is not drawn under it.
   function onCampus() {
-    const known = campusPoints()
-    return !route || !known.length || route.geometry.coordinates.map(project).some(([x, y]) =>
-      known.some(([cx, cy]) => Math.hypot(x - cx, y - cy) < NEAR))
+    const known = shapes()
+    return !route || !known.length || comesNear(route.geometry.coordinates.map(project), known)
   }
 
   function draw() {
     if (!view) return
     const now = size()
-    if (drawn && (drawn.width !== now.width || drawn.height !== now.height)) view = resizeView(view, drawn, now)
+    // A view the visitor has not moved is fitted again, so turning the screen crops nothing.
+    if (drawn && (drawn.width !== now.width || drawn.height !== now.height))
+      view = framed ? fitView(framed, now.width / now.height) : resizeView(view, drawn, now)
     drawn = now
     const px = view.w / now.width   // meters per screen pixel, so lines and text keep their size
     const local = onCampus() ? campus : {areas: [], ways: [], places: []}
@@ -155,8 +172,10 @@ export function createMap(svg, campus) {
     }
 
     // Drawn again over the route, which would otherwise hide them on the very paths being walked.
-    const walked = route ? route.geometry.coordinates.map(project) : []
-    for (const way of local.ways) if (route && follows(walked, way.line.map(project))) mark(way, ' map-over', 13)
+    const trail = route ? route.geometry.coordinates.map(project) : []
+    const degrees = new Map(trail.map((point, i) => [point, route.geometry.coordinates[i]]))
+    for (const way of local.ways) for (const part of walked(trail, way.line.map(project)))
+      mark({kind: way.kind, line: part.map(point => degrees.get(point))}, ' map-over', 13)
     for (const place of local.places) {
       const [x, y] = project(place.at)
       if (place.kind === 'fountain') node('circle', {class: 'map-fountain', cx: x, cy: y, r: 6 * px, 'stroke-width': 2 * px})
@@ -174,7 +193,8 @@ export function createMap(svg, campus) {
       node('rect', {class: 'map-end', x: ex - 9 * px, y: ey - 9 * px, width: 18 * px, height: 18 * px, 'stroke-width': 2 * px})
       label(line.at(-1), 'B', 'map-letter', 4)
       // An end with no named entrance already has its place label, unless this campus is not drawn.
-      const name = end => end.entrance || (local.places.length ? '' : end.title)
+      const labeled = new Set([...local.areas, ...local.places].map(feature => feature.label))
+      const name = end => end.entrance || (labeled.has(end.title) ? '' : end.title)
       if (name(route.from)) label(line[0], name(route.from), 'map-label map-entrance map-from', 38)
       if (name(route.to)) label(line.at(-1), name(route.to), 'map-label map-entrance map-to', 25)
     }
@@ -205,10 +225,12 @@ export function createMap(svg, campus) {
     const {width, height} = size()
     if (before) {
       const after = spread(), box = svg.getBoundingClientRect()
+      framed = null
       view = panView(view, (before.x - after.x) / width, (before.y - after.y) / height)
       if (before.distance && after.distance)
-        view = zoomView(view, after.distance / before.distance, (after.x - box.left) / width, (after.y - box.top) / height)
+        view = zoomView(view, after.distance / before.distance, (after.x - box.left) / width, (after.y - box.top) / height, widest)
     } else if (pointers.size === 1) {
+      framed = null
       view = panView(view, (last.x - event.clientX) / width, (last.y - event.clientY) / height)
     }
     draw()
@@ -226,7 +248,7 @@ export function createMap(svg, campus) {
       fit(next.geometry.coordinates.map(project))
     },
     clear() {
-      route = current = view = drawn = null
+      route = current = view = drawn = framed = null
       parts = []
       pointers.clear()
       svg.replaceChildren()
@@ -237,13 +259,13 @@ export function createMap(svg, campus) {
       describe()
       draw()
     },
-    fitRoute() { fit(route ? route.geometry.coordinates.map(project) : campusPoints()) },
+    fitRoute() { fit(route ? route.geometry.coordinates.map(project) : shapes().flat()) },
     fitStep() {
       const part = current === null ? null : parts[current]
       if (part) fit(part.map(project))
     },
     canFitStep: () => current !== null && Boolean(parts[current]),
-    zoom(factor) { if (view) { view = zoomView(view, factor); draw() } },
-    pan(dx, dy) { if (view) { view = panView(view, dx, dy); draw() } }
+    zoom(factor) { if (view) { framed = null; view = zoomView(view, factor, 0.5, 0.5, widest); draw() } },
+    pan(dx, dy) { if (view) { framed = null; view = panView(view, dx, dy); draw() } }
   }
 }

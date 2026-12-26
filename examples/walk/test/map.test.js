@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {sections, projection, fitView, zoomView, panView, resizeView, follows} from '@aether/wayfinding/map'
+import {sections, projection, fitView, zoomView, panView, resizeView, walked, comesNear, createMap} from '@aether/wayfinding/map'
 import {campus, sampleRequest} from '../src/campus.js'
 import campusMap from '../src/campus-map.js'
 import {at} from '../src/linden.js'
@@ -39,6 +39,8 @@ test('zooming a long route never moves the wrong way', () => {
   assert(long.w > 2000)
   assert(zoomView(long,1/1.5).w >= long.w)
   assert(zoomView(long,1.5).w < long.w && zoomView(long,1.5).w > long.w / 2)
+  const near = zoomView(long,1.5,0.5,0.5,long.w)
+  assert(Math.abs(zoomView(near,1/1.5,0.5,0.5,long.w).w - long.w) < 1e-9)
 })
 
 test('a new screen size keeps the center and the scale', () => {
@@ -46,12 +48,53 @@ test('a new screen size keeps the center and the scale', () => {
   assert.deepEqual(view, {x:50,y:-50,w:100,h:200})
 })
 
-test('only a way the line walks along counts as followed', () => {
+test('only the parts of a line that run along a way count as walked', () => {
   const line = [[0,0],[80,0],[80,-60]]
-  assert(follows(line, [[0,0],[80,0]]))
-  assert(follows(line, [[80,-60],[80,0]]))
-  assert(!follows(line, [[80,0],[180,0]]))
-  assert(!follows(line, [[0,-60],[80,-60]]))
+  assert.deepEqual(walked(line, [[0,0],[80,0]]), [[[0,0],[80,0]]])
+  assert.deepEqual(walked(line, [[80,-60],[80,0]]), [[[80,0],[80,-60]]])
+  assert.deepEqual(walked([[60,0],[100,0],[100,-50]], [[0,0],[100,0]]), [[[60,0],[100,0]]])
+  // A way beside the line, branching off it, or crossing it is not walked.
+  for (const way of [[[80,0],[180,0]], [[0,-60],[80,-60]], [[0,-4],[80,-4]], [[40,0],[40,-8]], [[40,30],[40,-30]]])
+    assert.deepEqual(walked(line, way), [], JSON.stringify(way))
+})
+
+test('a campus is near a walk that passes any part of its features', () => {
+  const longWay = [[[0,0],[600,0]]]
+  assert(comesNear([[300,0],[310,0]], longWay))
+  assert(comesNear([[-900,100],[900,100]], [[[0,0]]]))
+  assert(!comesNear([[5000,0],[5100,0]], longWay))
+})
+
+// Enough of an svg element for createMap to draw into.
+function drawing() {
+  const svg = {clientWidth: 560, clientHeight: 280, nodes: [], attributes: {},
+    setAttribute(key, value) { this.attributes[key] = value }, addEventListener() {},
+    append(node) { this.nodes.push(node) }, replaceChildren() { this.nodes = [] }}
+  globalThis.document = {createElementNS: (ns, name) => ({name, attributes: {}, setAttribute(key, value) { this.attributes[key] = value }})}
+  svg.named = name => svg.nodes.filter(n => n.attributes.class?.split(' ').includes(name))
+  svg.width = () => Number(svg.attributes.viewBox.split(' ')[2])
+  return svg
+}
+const walk = (to, ...coordinates) => ({from:{title:'Garden Gate'}, to, geometry:{coordinates}, steps:[]})
+
+test('an end is named unless its place already is, and another campus is not drawn', () => {
+  const svg = drawing(), map = createMap(svg, campusMap)
+  map.show(walk({title:'Health Center'}, at(0,0), at(80,0)))
+  assert.deepEqual(svg.named('map-from'), [])
+  assert.equal(svg.named('map-to')[0].textContent, 'Health Center')
+  map.show(walk({title:'Library'}, at(5000,0), at(5100,0)))
+  assert.deepEqual(svg.named('map-way'), [])
+  assert.equal(svg.named('map-from')[0].textContent, 'Garden Gate')
+  assert.equal(svg.named('map-to')[0].textContent, 'Library')
+})
+
+test('after closing in on a long route, zooming out reaches the whole of it again', () => {
+  const svg = drawing(), map = createMap(svg, campusMap)
+  map.show(walk({title:'Library'}, at(0,0), at(3000,0)))
+  const whole = svg.width()
+  map.zoom(1.5)
+  map.zoom(1/1.5)
+  assert(whole > 2000 && Math.abs(svg.width() - whole) < 1e-6, svg.width()+' '+whole)
 })
 
 test('the map names all six places and the sample walks follow its paths', async () => {

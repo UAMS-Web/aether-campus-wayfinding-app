@@ -71,11 +71,25 @@ test('bundled walk on a narrow screen with a renamed campus', async t => {
       const [,, w, h] = await viewBox(), size = await p.locator('#map').boundingBox()
       return [w / size.width, h / size.height]
     }
-    const [before] = await scale()
     await p.setViewportSize({width:640,height:360})
     await p.waitForFunction(() => Number(document.querySelector('#map').getAttribute('viewBox').split(' ')[2]) > 0)
     await p.waitForTimeout(100)
-    for (const value of await scale()) assert(Math.abs(value - before) / before < 0.02, value+' '+before)
+    // Not moved yet, so the whole route is fitted again: both ends stay in view.
+    const inView = () => p.locator('#map').evaluate(svg => {
+      const [x,y,w,h] = svg.getAttribute('viewBox').split(' ').map(Number)
+      return [...svg.querySelectorAll('.map-start, .map-end')].map(e => e.getBBox())
+        .every(b => b.x >= x && b.y >= y && b.x + b.width <= x + w && b.y + b.height <= y + h)
+    })
+    await tap('#fit-route')
+    await p.setViewportSize({width:320,height:640})
+    await p.waitForTimeout(100)
+    assert(await inView())
+    // Once moved, the visitor's scale is kept.
+    await tap('#zoom-in')
+    const [zoomed] = await scale()
+    await p.setViewportSize({width:640,height:360})
+    await p.waitForTimeout(100)
+    for (const value of await scale()) assert(Math.abs(value - zoomed) / zoomed < 0.02, value+' '+zoomed)
     await p.setViewportSize({width:320,height:640})
     await p.waitForTimeout(100)
     await tap('#fit-route')
