@@ -6,6 +6,7 @@ if (base) createServerEngine({base})
 await rm('www', {recursive:true, force:true})
 await cp('src', 'www', {recursive:true})
 await copyFile(new URL(import.meta.resolve('@aether/wayfinding')), 'www/engine.js')
+await copyFile(new URL(import.meta.resolve('@aether/wayfinding/map')), 'www/map.js')
 if (base) {
   const url = new URL(base)
   const html = await readFile('www/index.html','utf8')

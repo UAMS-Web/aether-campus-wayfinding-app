@@ -1,6 +1,6 @@
 # Aether Walk
 
-A fictional campus walk for testing [the shared engine](../../packages/engine) on both phones. The default build reads bundled files. The app uses no live campus service, map or positioning. It requests no camera, location or Bluetooth access.
+A fictional campus walk for testing [the shared engine](../../packages/engine) on both phones. The default build reads bundled files. It draws a fictional campus map from bundled data and uses no live campus service, map service or positioning. It requests no camera, location or Bluetooth access.
 
 ## Set up
 
@@ -30,11 +30,13 @@ The optional UI test uses an installed copy of Chrome. It intercepts requests lo
 3. Tap Start walk, Next and Back. Check that Back from the first step returns to the overview. Walk through to Finish and confirm the planner returns.
 4. Turn on Step-free route. Expect 240 m, 4 min, five steps, the east ramp and blue awning. Read the entrance notes before starting.
 5. Swap places. Confirm the walk now ends at Garden Gate.
-6. Choose Sun Terrace. Expect a helpful failure. Choose the same place twice and check the message. Switch back to two connected places and confirm the warning clears.
+6. On each route, check that the map shows the start (A), the destination (B) and the named entrance. Tap Next and Back and check that the dashed section matches the written step. Try +, −, the arrows, This step and Full route, then drag with one finger and pinch with two.
+7. With VoiceOver or TalkBack on, complete a walk using the written directions and the map buttons.
+8. Choose Sun Terrace. Expect a helpful failure. Choose the same place twice and check the message. Switch back to two connected places and confirm the warning clears.
 
 ## Change the sample
 
-Edit the campus name, place list and matching route responses in src/campus.js. Keep place IDs consistent in both directions. The example simulates the [route contract](../../docs/CONTRACT.md) with fixed responses. Coordinates are illustrative only. The offline build blocks outbound web requests. Step changes are manual because the contract gives no position for individual steps.
+Edit the campus name, place list and matching route responses in src/campus.js. Keep place IDs consistent in both directions. The example simulates the [route contract](../../docs/CONTRACT.md) with fixed responses. Coordinates are illustrative only. Edit src/campus-map.js to change what the map shows. The offline build blocks outbound web requests. Step changes are manual because the app does not locate the person walking.
 
 ## Server mode
 

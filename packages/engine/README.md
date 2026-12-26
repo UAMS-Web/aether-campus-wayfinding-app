@@ -15,6 +15,27 @@ guide.back()
 
 Supply an absolute route endpoint and a function accepting a URL and fetch options that returns a Response. The default is fetch. Pass an optional AbortSignal as the second argument to route. See the [offline example](../../examples/walk/src/campus.js) for local responses.
 
+## Map
+
+`@aether/wayfinding/map` draws a campus and a route into an SVG element. It needs no map service or other dependency.
+
+```js
+import {createMap} from '@aether/wayfinding/map'
+
+const map = createMap(svg, campus)
+map.show(route)      // the whole route, fitted to the element
+map.highlight(1)     // the second step's part of the line
+map.fitStep()
+map.fitRoute()
+map.zoom(1.5)
+map.pan(0.25, 0)     // by fractions of the view
+map.clear()
+```
+
+`campus` is plain data: `origin`, `areas` (`label`, `kind`, `ring`), `ways` (`label`, `kind`, `line`) and `places` (`label`, `kind`, `at`), with positions as `[longitude, latitude]`. See [the sample campus](../../examples/walk/src/campus-map.js). Give the element a width and height in CSS. A step is highlighted from its `coordinate`; without one, nothing is highlighted and the written step still applies.
+
+## Walks
+
 Display both entrance details and notes even on step-free walks. RouteError carries reason and message. Unreadable responses produce the unreachable reason. The guide exposes index (zero-based), step and finished (true at the final instruction). Next and back stay within the list.
 
 ## Versioned server

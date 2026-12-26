@@ -29,12 +29,26 @@ test('bundled walk on a narrow screen with a renamed campus', async t => {
     return p.innerText(selector)
   }
   assert.equal(await read('#campus').then(s=>s.toLowerCase()),'sample park')
+  const viewBox = () => p.getAttribute('#map','viewBox').then(v=>v.split(' ').map(Number))
+  const points = cls => p.locator('#map .'+cls).evaluate(e=>e.getAttribute('points'))
   for (const free of [false,true]) {
     if (free) await tap('#free')
     await tap('#find')
     assert.match(await read('#stats'),free ? /240 m.*4 min/ : /180 m.*3 min/)
     assert.match(await read('#warnings'),free ? /east ramp/ : /six steps/)
     assert.match(await read('#ends'),free ? /East doors/ : /South doors/)
+    assert.equal(await p.getAttribute('#map .map-route','data-points'), free ? '4' : '3')
+    assert.equal(await p.locator('#map .map-current, #map .map-current-point').count(), 0)
+    assert.match(await p.textContent('#map'), free ? /East doors/ : /South doors/)
+    for (const name of ['Garden Gate','Library','Campus Cafe','Student Center','Bell Tower','Sun Terrace','Library Stairs','East Ramp','Fountain'])
+      assert((await p.textContent('#map')).includes(name), name)
+    const fitted = await viewBox()
+    await tap('#zoom-in')
+    assert((await viewBox())[2] < fitted[2])
+    await tap('#pan-right')
+    await tap('#zoom-out')
+    await tap('#fit-route')
+    assert.deepEqual(await viewBox(), fitted)
     await tap('#start')
     await tap('#back')
     await tap('#start')
@@ -45,19 +59,38 @@ test('bundled walk on a narrow screen with a renamed campus', async t => {
       assert.equal((await read('#position')).toLowerCase(),'step '+i+' of '+n)
       assert(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
       if (i===n) assert.equal(await read('#next'),'Finish')
+      const whole = (await points('map-route')).split(' ')
+      const current = p.locator('#map .map-current, #map .map-current-point')
+      assert.equal(await current.count(), 1)
+      if (i>1 && i<n) {
+        assert.equal(await points('map-current'), whole.slice(i-2 < 0 ? 0 : i-2, i).join(' '))
+        const all = await viewBox()
+        await tap('#fit-step')
+        assert.notDeepEqual(await viewBox(), all)
+        await tap('#fit-route')
+      }
       await tap('#next')
     }
   }
   await tap('#swap')
   await tap('#find')
   assert.match(await read('#title'),/Library → Garden Gate/)
+  const reversed = (await points('map-route')).split(' ')
   await tap('#edit')
+  assert.equal(await p.locator('#map *').count(), 0)
+  await tap('#swap')
+  await tap('#find')
+  await p.waitForSelector('#start')
+  assert.deepEqual((await points('map-route')).split(' '), reversed.reverse())
+  await tap('#edit')
+  await tap('#swap')
   await p.selectOption('#to','library')
   await tap('#find')
   assert.match(await read('#error'),/different/)
   await p.selectOption('#to','terrace')
   await tap('#find')
   assert.match(await read('#error'),/No step-free/)
+  assert.equal(await p.locator('#map *').count(), 0)
   await tap('#free')
   await tap('#find')
   assert.match(await read('#error'),/closed/)
@@ -69,6 +102,33 @@ test('bundled walk on a narrow screen with a renamed campus', async t => {
 })
 
 import {testServer} from '../test-server.js'
+
+test('written directions work when steps carry no usable coordinate', async t => {
+  const browser = await chromium.launch({channel:'chrome'})
+  t.after(() => browser.close())
+  const p = await browser.newPage({viewport:{width:360,height:760},hasTouch:true})
+  p.setDefaultTimeout(3000)
+  const errors = []
+  p.on('pageerror',e => errors.push(e.message))
+  await p.route('**/*',async route => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/campus.js') {
+      const src = await readFile('www/campus.js','utf8')
+      return route.fulfill({contentType:'text/javascript',body:src.replace('({meters,instruction,coordinate})','({meters,instruction})')})
+    }
+    await route.fulfill({path:'www'+(url.pathname === '/' ? '/index.html' : url.pathname)})
+  })
+  await p.goto('https://walk.test/')
+  await p.tap('#find')
+  await p.tap('#start')
+  await p.tap('#next')
+  assert.match(await p.innerText('h2'),/lime trees/)
+  assert.equal(await p.locator('#map .map-route').count(), 1)
+  assert.equal(await p.locator('#map .map-current, #map .map-current-point').count(), 0)
+  assert(!await p.isVisible('#fit-step'))
+  assert.match(await p.getAttribute('#map','aria-label'), /cannot be shown/)
+  assert.deepEqual(errors,[])
+})
 
 test('search, refresh, retry and walk using real HTTP', async t => {
   let title = 'Library'

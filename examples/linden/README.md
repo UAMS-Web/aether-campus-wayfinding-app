@@ -17,6 +17,8 @@ The setup script pins the three source revisions and installs the add-on's locke
 
 ## Test
 
+The setup script builds the app revision it pins. Set `APP_REV` to another full commit hash to test that revision instead.
+
 - Run `node check.mjs` for directory, walk, entrance, failure and closure checks. Run `node retry.mjs` for a temporary rename and simulated connection failures. Run them one at a time without concurrent phone tests.
 - Start at Garden Gate and select Library. The 180 m walk uses Library Stairs. The 240 m step-free walk uses East Ramp. Reverse both and check the entries and instructions.
 - Run `python3 campus.py close`, then request the standard walk again without rebuilding. Expect a 300 m detour using Library Loop. Run `python3 campus.py open` and request it again. Expect 180 m. Existing directions change only on a new request.

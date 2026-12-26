@@ -1,0 +1,52 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {sections, projection, fitView, zoomView, panView} from '@aether/wayfinding/map'
+import {campus, sampleRequest} from '../src/campus.js'
+import campusMap, {at} from '../src/campus-map.js'
+
+const line = [[0,0],[1,0],[2,0],[3,0]]
+const route = (...coordinates) => ({geometry:{coordinates:line},steps:coordinates.map(coordinate=>({coordinate}))})
+
+test('each step covers the line up to where the next one begins', () => {
+  assert.deepEqual(sections(route(0,0,2,3)), [[line[0]], line.slice(0,3), line.slice(2,4), [line[3]]])
+})
+
+test('a step without a usable coordinate is left undrawn', () => {
+  assert.deepEqual(sections(route(undefined,0,3)), [null, line, [line[3]]])
+  for (const bad of [-1,4,1.5,'1',null]) assert.deepEqual(sections(route(0,bad,3)), [null,null,[line[3]]], String(bad))
+  assert.deepEqual(sections(route(2,1,3)), [null, line.slice(1,4), [line[3]]])
+})
+
+test('a fitted view holds every point in the shape of the screen', () => {
+  for (const points of [[[0,0],[180,0]], [[0,0],[0,300]], [[5,5]]]) {
+    const view = fitView(points, 1.5)
+    assert(Math.abs(view.w / view.h - 1.5) < 1e-9)
+    for (const [x,y] of points) assert(x > view.x && x < view.x + view.w && y > view.y && y < view.y + view.h)
+  }
+})
+
+test('zoom holds its center and stays within limits, pan moves by view size', () => {
+  const view = {x:0,y:0,w:200,h:100}
+  assert.deepEqual(zoomView(view,2), {x:50,y:25,w:100,h:50})
+  assert.equal(zoomView(view,1000).w, 40)
+  assert.equal(zoomView(view,0.001).w, 2000)
+  assert.deepEqual(panView(view,0.25,-0.5), {x:50,y:-50,w:200,h:100})
+})
+
+test('the map names all six places and the sample walks follow its paths', async () => {
+  const names = [...campusMap.areas, ...campusMap.places].map(p => p.label)
+  for (const name of ['Garden Gate','Library','Campus Cafe','Student Center','Bell Tower','Sun Terrace','Fountain']) assert(names.includes(name), name)
+  const project = projection(campusMap.origin)
+  const [x,y] = project(at(180,60))
+  assert(Math.abs(x-180) < 0.5 && Math.abs(y+60) < 0.5)
+  const edges = campusMap.ways.flatMap(w => [w.line, [...w.line].reverse()]).map(l => JSON.stringify(l))
+  for (const [from,to] of [['gate','library'],['library','gate']]) for (const free of [false,true]) {
+    const url = new URL(campus.endpoint)
+    url.search = new URLSearchParams(free ? {from,to,step_free:'1'} : {from,to})
+    const {route} = await (await sampleRequest(url)).json()
+    const points = route.geometry.coordinates
+    for (let i=1;i<points.length;i++) assert(edges.includes(JSON.stringify([points[i-1],points[i]])), from+' '+free+' '+i)
+    assert.deepEqual(points.at(-1), [route.to.lng,route.to.lat])
+    assert(sections(route).every(Boolean))
+  }
+})
