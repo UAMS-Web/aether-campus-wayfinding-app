@@ -206,7 +206,7 @@ The median estimate was about 32% above the true distance at 3 ft and 8% above i
 
 ### Campus map drawing
 
-Aether Walk draws its campus map as inline SVG from data bundled in the app ([#17](https://github.com/UAMS-Web/aether-campus-wayfinding-app/issues/17)). The drawing code is in the shared engine and has no dependencies. A tiled or hosted mapping library was not used: the issue asks for bundled assets and no paid service, the fictional campus is a few shapes, and the app's content security policy allows no outside origin. Roads, aerial imagery or a real campus of many buildings would call for this choice to be revisited. A step's part of the route comes from the server's `coordinate` index, not from distances.
+Aether Walk draws its campus map as inline SVG from data bundled in the app ([#17](https://github.com/UAMS-Web/aether-campus-wayfinding-app/issues/17)). The drawing code is in the shared engine and has no dependencies. A tiled or hosted mapping library was not used: the issue asks for bundled assets and no paid service, the fictional campus is a few shapes, and the app's content security policy allows no map or tile server. Roads, aerial imagery or a real campus of many buildings would call for this choice to be revisited. A step's part of the route comes from the server's `coordinate` index, not from distances.
 
 ### Follow-up
 

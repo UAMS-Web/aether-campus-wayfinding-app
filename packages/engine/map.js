@@ -4,6 +4,7 @@
 const SVG = 'http://www.w3.org/2000/svg'
 const SMALLEST = 40   // the narrowest view in meters
 const LARGEST = 2000  // the widest
+const NEAR = 200      // how close a route must come to a campus feature to be on that campus
 
 export function projection([lng0, lat0]) {
   const east = 111320 * Math.cos(lat0 * Math.PI / 180)
@@ -40,9 +41,30 @@ export function fitView(points, aspect, margin = 0.27) {
 
 /** Zoom by a factor above 1 to close in, holding the point at fractions (fx, fy) of the view still. */
 export function zoomView(view, factor, fx = 0.5, fy = 0.5) {
-  const w = Math.min(Math.max(view.w / factor, SMALLEST), LARGEST)
+  // A long route can fit wider than the usual limit, and zooming out from it must not zoom in.
+  const w = Math.min(Math.max(view.w / factor, Math.min(SMALLEST, view.w)), Math.max(LARGEST, view.w))
   const h = w * view.h / view.w
   return {x: view.x + (view.w - w) * fx, y: view.y + (view.h - h) * fy, w, h}
+}
+
+/** Whether the line walks along the way: the middle of each of the way's parts lies on the line. Meters. */
+export function follows(line, way, within = 5) {
+  const off = ([px, py], [ax, ay], [bx, by]) => {
+    const dx = bx - ax, dy = by - ay
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)))
+    return Math.hypot(px - ax - t * dx, py - ay - t * dy)
+  }
+  return way.slice(1).every((end, i) => {
+    const middle = [(way[i][0] + end[0]) / 2, (way[i][1] + end[1]) / 2]
+    return line.some((point, j) => off(middle, point, line[j + 1] ?? point) <= within)
+  })
+}
+
+/** Give the view a new screen size, keeping its center and scale. */
+export function resizeView(view, from, to) {
+  const scale = view.w / from.width
+  const w = scale * to.width, h = scale * to.height
+  return {x: view.x + (view.w - w) / 2, y: view.y + (view.h - h) / 2, w, h}
 }
 
 /** Move the view by fractions of its own size. */
@@ -54,7 +76,7 @@ export const panView = (view, dx, dy) => ({...view, x: view.x + view.w * dx, y: 
  */
 export function createMap(svg, campus) {
   const project = projection(campus.origin)
-  let route = null, parts = [], current = null, view = null
+  let route = null, parts = [], current = null, view = null, drawn = null
   const size = () => ({width: svg.clientWidth || 320, height: svg.clientHeight || 300})
   const campusPoints = () => [
     ...campus.areas.flatMap(a => a.ring), ...campus.ways.flatMap(w => w.line), ...campus.places.map(p => p.at)
@@ -63,6 +85,7 @@ export function createMap(svg, campus) {
   function fit(positions) {
     const {width, height} = size()
     view = fitView(positions, width / height)
+    drawn = {width, height}
     draw()
   }
 
@@ -74,9 +97,20 @@ export function createMap(svg, campus) {
     return element
   }
 
+  // A route far from the campus belongs to another one, so this campus is not drawn under it.
+  function onCampus() {
+    const known = campusPoints()
+    return !route || !known.length || route.geometry.coordinates.map(project).some(([x, y]) =>
+      known.some(([cx, cy]) => Math.hypot(x - cx, y - cy) < NEAR))
+  }
+
   function draw() {
     if (!view) return
-    const px = view.w / size().width   // meters per screen pixel, so lines and text keep their size
+    const now = size()
+    if (drawn && (drawn.width !== now.width || drawn.height !== now.height)) view = resizeView(view, drawn, now)
+    drawn = now
+    const px = view.w / now.width   // meters per screen pixel, so lines and text keep their size
+    const local = onCampus() ? campus : {areas: [], ways: [], places: []}
     svg.setAttribute('viewBox', [view.x, view.y, view.w, view.h].join(' '))
     svg.replaceChildren()
     const points = line => line.map(p => project(p).join(',')).join(' ')
@@ -93,16 +127,15 @@ export function createMap(svg, campus) {
     }
     const middle = positions => [0, 1].map(i => positions.reduce((sum, p) => sum + p[i], 0) / positions.length)
 
-    for (const area of campus.areas) node('polygon', {class: 'map-area map-' + area.kind, points: points(area.ring)})
-    for (const way of campus.ways) {
-      stroke(way.line, 'map-way', 9)
-      // Stairs carry cross bars and ramps dots, so neither is told apart by color alone.
-      if (way.kind === 'stairs') stroke(way.line, 'map-stairs', 9, {'stroke-dasharray': [2 * px, 4 * px].join(' '), 'stroke-linecap': 'butt'})
-      if (way.kind === 'ramp') stroke(way.line, 'map-ramp', 3, {'stroke-dasharray': [0, 7 * px].join(' ')})
+    // Stairs carry cross bars and ramps dots, so neither is told apart by color alone.
+    const mark = (way, cls, width) => {
+      if (way.kind === 'stairs') stroke(way.line, 'map-stairs' + cls, width, {'stroke-dasharray': [2 * px, 4 * px].join(' '), 'stroke-linecap': 'butt'})
+      if (way.kind === 'ramp') stroke(way.line, 'map-ramp' + cls, 3, {'stroke-dasharray': [0, 7 * px].join(' ')})
     }
-    for (const place of campus.places) {
-      const [x, y] = project(place.at)
-      if (place.kind === 'fountain') node('circle', {class: 'map-fountain', cx: x, cy: y, r: 6 * px, 'stroke-width': 2 * px})
+    for (const area of local.areas) node('polygon', {class: 'map-area map-' + area.kind, points: points(area.ring)})
+    for (const way of local.ways) {
+      stroke(way.line, 'map-way', 9)
+      mark(way, '', 9)
     }
 
     if (route) {
@@ -121,9 +154,17 @@ export function createMap(svg, campus) {
       }
     }
 
-    for (const area of campus.areas) if (area.label) label(middle(area.ring), area.label, 'map-label')
-    for (const way of campus.ways) if (way.label) label(middle(way.line), way.label, 'map-label map-way-label', way.below ? 17 : -8)
-    for (const place of campus.places) if (place.label) label(place.at, place.label, 'map-label', place.dy ?? -11, place.dx ?? 0)
+    // Drawn again over the route, which would otherwise hide them on the very paths being walked.
+    const walked = route ? route.geometry.coordinates.map(project) : []
+    for (const way of local.ways) if (route && follows(walked, way.line.map(project))) mark(way, ' map-over', 13)
+    for (const place of local.places) {
+      const [x, y] = project(place.at)
+      if (place.kind === 'fountain') node('circle', {class: 'map-fountain', cx: x, cy: y, r: 6 * px, 'stroke-width': 2 * px})
+    }
+
+    for (const area of local.areas) if (area.label) label(middle(area.ring), area.label, 'map-label')
+    for (const way of local.ways) if (way.label) label(middle(way.line), way.label, 'map-label map-way-label', way.below ? 17 : -8, way.dx ?? 0)
+    for (const place of local.places) if (place.label) label(place.at, place.label, 'map-label', place.dy ?? -11, place.dx ?? 0)
 
     if (route) {
       const line = route.geometry.coordinates
@@ -132,7 +173,8 @@ export function createMap(svg, campus) {
       label(line[0], 'A', 'map-letter', 4)
       node('rect', {class: 'map-end', x: ex - 9 * px, y: ey - 9 * px, width: 18 * px, height: 18 * px, 'stroke-width': 2 * px})
       label(line.at(-1), 'B', 'map-letter', 4)
-      label(line.at(-1), route.to.entrance || route.to.title, 'map-label map-entrance', 25)
+      label(line[0], route.from.entrance || route.from.title, 'map-label map-entrance map-from', 38)
+      label(line.at(-1), route.to.entrance || route.to.title, 'map-label map-entrance map-to', 25)
     }
   }
 
@@ -171,6 +213,8 @@ export function createMap(svg, campus) {
   })
   for (const name of ['pointerup', 'pointercancel']) svg.addEventListener(name, event => pointers.delete(event.pointerId))
 
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => draw()).observe(svg)
+
   return {
     show(next) {
       route = next
@@ -180,7 +224,7 @@ export function createMap(svg, campus) {
       fit(next.geometry.coordinates.map(project))
     },
     clear() {
-      route = current = view = null
+      route = current = view = drawn = null
       parts = []
       pointers.clear()
       svg.replaceChildren()
@@ -198,7 +242,6 @@ export function createMap(svg, campus) {
     },
     canFitStep: () => current !== null && Boolean(parts[current]),
     zoom(factor) { if (view) { view = zoomView(view, factor); draw() } },
-    pan(dx, dy) { if (view) { view = panView(view, dx, dy); draw() } },
-    redraw: draw
+    pan(dx, dy) { if (view) { view = panView(view, dx, dy); draw() } }
   }
 }

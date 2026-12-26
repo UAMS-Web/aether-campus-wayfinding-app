@@ -57,6 +57,7 @@ input[type=search]{width:100%;padding:9px;font:16px system-ui;border:1px solid #
 .map-way{stroke:#fff}
 .map-stairs{stroke:#6d6353}
 .map-ramp{stroke:#36685a}
+.map-over{stroke:#fff}
 .map-fountain{fill:#8cc7e6;stroke:#1f6d96}
 .map-casing{stroke:#fff}
 .map-route{stroke:#124c41}

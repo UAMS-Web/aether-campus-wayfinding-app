@@ -1,5 +1,5 @@
 // Fixed fictional server responses. No routing or location tracking on the phone.
-import {at} from './campus-map.js'
+import {at} from './linden.js'
 
 const point = (east, north) => { const [lng, lat] = at(east, north); return {lat, lng} }
 const nodes = {gate:[0,0], fountain:[80,0], library:[180,0], cafe:[80,60], east:[180,60], terrace:[380,0]}

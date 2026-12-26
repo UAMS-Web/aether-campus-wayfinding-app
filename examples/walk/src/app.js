@@ -152,7 +152,6 @@ for (const [name,dx,dy] of [['left',-1,0],['up',0,-1],['down',0,1],['right',1,0]
   el('#pan-'+name).onclick = () => map.pan(dx/4,dy/4)
 el('#fit-route').onclick = () => map.fitRoute()
 el('#fit-step').onclick = () => map.fitStep()
-addEventListener('resize', () => map.redraw())
 el('#next').onclick = () => {
   if (guide.finished) return el('#edit').click()
   guide.next()

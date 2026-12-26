@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {sections, projection, fitView, zoomView, panView} from '@aether/wayfinding/map'
+import {sections, projection, fitView, zoomView, panView, resizeView, follows} from '@aether/wayfinding/map'
 import {campus, sampleRequest} from '../src/campus.js'
-import campusMap, {at} from '../src/campus-map.js'
+import campusMap from '../src/campus-map.js'
+import {at} from '../src/linden.js'
 
 const line = [[0,0],[1,0],[2,0],[3,0]]
 const route = (...coordinates) => ({geometry:{coordinates:line},steps:coordinates.map(coordinate=>({coordinate}))})
@@ -31,6 +32,26 @@ test('zoom holds its center and stays within limits, pan moves by view size', ()
   assert.equal(zoomView(view,1000).w, 40)
   assert.equal(zoomView(view,0.001).w, 2000)
   assert.deepEqual(panView(view,0.25,-0.5), {x:50,y:-50,w:200,h:100})
+})
+
+test('zooming a long route never moves the wrong way', () => {
+  const long = fitView([[0,0],[3000,0]], 1.2)
+  assert(long.w > 2000)
+  assert(zoomView(long,1/1.5).w >= long.w)
+  assert(zoomView(long,1.5).w < long.w && zoomView(long,1.5).w > long.w / 2)
+})
+
+test('a new screen size keeps the center and the scale', () => {
+  const view = resizeView({x:0,y:0,w:200,h:100}, {width:400,height:200}, {width:200,height:400})
+  assert.deepEqual(view, {x:50,y:-50,w:100,h:200})
+})
+
+test('only a way the line walks along counts as followed', () => {
+  const line = [[0,0],[80,0],[80,-60]]
+  assert(follows(line, [[0,0],[80,0]]))
+  assert(follows(line, [[80,-60],[80,0]]))
+  assert(!follows(line, [[80,0],[180,0]]))
+  assert(!follows(line, [[0,-60],[80,-60]]))
 })
 
 test('the map names all six places and the sample walks follow its paths', async () => {

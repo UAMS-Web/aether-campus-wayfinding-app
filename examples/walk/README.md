@@ -36,7 +36,7 @@ The optional UI test uses an installed copy of Chrome. It intercepts requests lo
 
 ## Change the sample
 
-Edit the campus name, place list and matching route responses in src/campus.js. Keep place IDs consistent in both directions. The example simulates the [route contract](../../docs/CONTRACT.md) with fixed responses. Coordinates are illustrative only. Edit src/campus-map.js to change what the map shows. The offline build blocks outbound web requests. Step changes are manual because the app does not locate the person walking.
+Edit the campus name, place list and matching route responses in src/campus.js. Keep place IDs consistent in both directions. The example simulates the [route contract](../../docs/CONTRACT.md) with fixed responses. Coordinates are illustrative only. Edit src/campus-map.js to change what the map shows, or set `AETHER_MAP` to the path of another module with the same default export when building. A route from another campus is drawn without the sample's features. The offline build blocks outbound web requests. Step changes are manual because the app does not locate the person walking.
 
 ## Server mode
 

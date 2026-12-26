@@ -32,7 +32,7 @@ map.pan(0.25, 0)     // by fractions of the view
 map.clear()
 ```
 
-`campus` is plain data: `origin`, `areas` (`label`, `kind`, `ring`), `ways` (`label`, `kind`, `line`) and `places` (`label`, `kind`, `at`), with positions as `[longitude, latitude]`. See [the sample campus](../../examples/walk/src/campus-map.js). Give the element a width and height in CSS. A step is highlighted from its `coordinate`; without one, nothing is highlighted and the written step still applies.
+`campus` is plain data: `origin`, `areas` (`label`, `kind`, `ring`), `ways` (`label`, `kind`, `line`) and `places` (`label`, `kind`, `at`), with positions as `[longitude, latitude]`. See [the sample campus](../../examples/walk/src/campus-map.js). A route that comes within 200 m of none of the campus features is drawn without them. Give the element a width and height in CSS. A step is highlighted from its `coordinate`; without one, nothing is highlighted and the written step still applies.
 
 ## Walks
 

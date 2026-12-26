@@ -6,7 +6,7 @@ import {campus, sampleRequest} from './src/campus.js'
 const prefix = '/!/aether-campus-wayfinding/'
 const assets = new Map(Object.entries({
   '/':'text/html','/app.js':'text/javascript','/campus.js':'text/javascript',
-  '/engine.js':'text/javascript','/map.js':'text/javascript','/campus-map.js':'text/javascript','/style.css':'text/css','/campus.svg':'image/svg+xml'
+  '/engine.js':'text/javascript','/map.js':'text/javascript','/campus-map.js':'text/javascript','/linden.js':'text/javascript','/style.css':'text/css','/campus.svg':'image/svg+xml'
 }))
 
 // Only serve the bundled files and fictional version 1 responses.

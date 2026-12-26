@@ -17,7 +17,7 @@ The setup script pins the three source revisions and installs the add-on's locke
 
 ## Test
 
-The setup script builds the app revision it pins. Set `APP_REV` to another full commit hash to test that revision instead.
+The setup script builds the app revision it pins. The pinned revision predates the campus map. Set `APP_REV` to the full hash of a commit that has the map to test it, then also check the map on each walk, including the closed and reopened stairs.
 
 - Run `node check.mjs` for directory, walk, entrance, failure and closure checks. Run `node retry.mjs` for a temporary rename and simulated connection failures. Run them one at a time without concurrent phone tests.
 - Start at Garden Gate and select Library. The 180 m walk uses Library Stairs. The 240 m step-free walk uses East Ramp. Reverse both and check the entries and instructions.
