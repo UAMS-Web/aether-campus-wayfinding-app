@@ -204,6 +204,10 @@ The supplied antenna was attached and stood on a desk. The phone was held uprigh
 
 The median estimate was about 32% above the true distance at 3 ft and 8% above it at 16 ft. These are single runs at each distance, with one phone, position and room, and they do not establish how accurate ranging is elsewhere. Neither set of figures compares with the phone transmitters above. Unlike the Moto G, which labeled 16 ft as near, the S21 labeled it far. The spread within each run, and between positions at 1 m, supports the decision not to act on a single estimate.
 
+### Campus map drawing
+
+Aether Walk draws its campus map as inline SVG from data bundled in the app ([#17](https://github.com/UAMS-Web/aether-campus-wayfinding-app/issues/17)). The drawing code is in the shared engine and has no dependencies. A tiled or hosted mapping library was not used: the issue asks for bundled assets and no paid service, the fictional campus is a few shapes, and the app's content security policy allows no map or tile server. Roads, aerial imagery or a real campus of many buildings would call for this choice to be revisited. A step's part of the route comes from the server's `coordinate` index, not from distances.
+
 ### Follow-up
 
 [Issue #10](https://github.com/UAMS-Web/aether-campus-wayfinding-app/issues/10) covers the first shared engine package and a sample trip from Garden Gate to Library. Use fictional places and the [route contract](CONTRACT.md). Keep manual directions usable without sensor permissions.

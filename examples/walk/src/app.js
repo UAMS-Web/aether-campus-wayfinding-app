@@ -1,5 +1,7 @@
 import {createEngine, createServerEngine, directions} from './engine.js'
 import {campus, sampleRequest} from './campus.js'
+import {createMap} from './map.js'
+import campusMap from './campus-map.js'
 
 const base = document.querySelector('meta[name="campus-api"]')?.content
 const engine = base ? createServerEngine({base}) : createEngine({endpoint:campus.endpoint, request:sampleRequest})
@@ -7,6 +9,7 @@ const el = selector => document.querySelector(selector)
 const put = (selector, value) => { el(selector).textContent = value }
 const from = el('#from'), to = el('#to'), free = el('#free')
 let guide, route, pending
+const map = createMap(el('#map'), campusMap)
 
 put('#campus', document.querySelector('meta[name="campus-name"]')?.content || campus.name)
 const reload = el('#reload')
@@ -70,6 +73,7 @@ function reset() {
   el('#trip').hidden = true
   el('#plan').hidden = false
   route = guide = null
+  map.clear()
 }
 el('form').onchange = reset
 el('#swap').onclick = () => {
@@ -111,6 +115,7 @@ el('form').onsubmit = async event => {
     el('#plan').hidden = true
     el('#trip').hidden = false
     overview()
+    map.show(route)
   } catch (error) {
     if (signal.aborted) return
     el('#error').hidden = false
@@ -123,6 +128,8 @@ el('form').onsubmit = async event => {
 function overview() {
   el('#overview').hidden = false
   el('#walk').hidden = true
+  el('#fit-step').hidden = true
+  map.highlight(null)
   el('#title').focus()
 }
 function render() {
@@ -134,9 +141,17 @@ function render() {
   put('h2',guide.step.instruction)
   put('#length',guide.step.meters ? guide.step.meters+' m' : guide.finished ? 'Destination' : 'Starting point')
   put('#next',guide.finished ? 'Finish' : 'Next →')
+  map.highlight(guide.index)
+  el('#fit-step').hidden = !map.canFitStep()
   el('article').focus()
 }
 el('#start').onclick = render
+el('#zoom-in').onclick = () => map.zoom(1.5)
+el('#zoom-out').onclick = () => map.zoom(1/1.5)
+for (const [name,dx,dy] of [['left',-1,0],['up',0,-1],['down',0,1],['right',1,0]])
+  el('#pan-'+name).onclick = () => map.pan(dx/4,dy/4)
+el('#fit-route').onclick = () => map.fitRoute()
+el('#fit-step').onclick = () => map.fitStep()
 el('#next').onclick = () => {
   if (guide.finished) return el('#edit').click()
   guide.next()

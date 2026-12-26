@@ -62,7 +62,7 @@ Status `200`, JSON ([`RouteController` 54-55][controller], [`Route` 65-89][route
 | `route.steps[].meters` | integer | The distance the step covers; `0` for the start and the arrival. The steps add up to `distance`. | [`Directions` 115-129][directions] |
 | `route.notes` | array of strings | What to know before setting out, such as a missing step-free entrance or steps on the way. May be empty. | [`Route` 76][route], [`RoutePlanner` 381-413][planner] |
 
-A step has no position, so a client cannot tell which step a person is on ([#67](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/67)).
+`route.steps[].coordinate` is the index in `route.geometry.coordinates` where a step begins ([`Directions`](https://github.com/UAMS-Web/aether-campus-wayfinding/blob/eb73035bad46f614cb9f3cc9b925952dcc57e67b/src/Routing/Directions.php)). A step's part of the line ends where the next step begins. The field is optional: a client shows the written step when it is missing or unusable. It places a step on the line and does not say which step a person is on.
 
 The add-on can return a line of one position when both ends are the same walkway point, which GeoJSON does not allow ([#69](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/69)). A client should accept it without failing.
 
@@ -121,7 +121,6 @@ At [2a4633b](https://github.com/UAMS-Web/aether-campus-wayfinding/blob/2a4633b8e
 | Gap | Ticket |
 | --- | --- |
 | No floor on route ends or steps | [#66](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/66) |
-| No position on a step | [#67](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/67) |
 | No beacon-to-place lookup | [#68](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/68) |
 | A one-position line | [#69](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/69) |
 | The site of a request on a multisite host | [#44](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/44) |

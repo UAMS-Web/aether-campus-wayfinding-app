@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises'
 const prefix='/!/aether-campus-wayfinding/'
 const site='http://127.0.0.1:4192'
 const web='http://127.0.0.1:4191'
-const assets={'/':'text/html','/app.js':'text/javascript','/campus.js':'text/javascript','/engine.js':'text/javascript','/style.css':'text/css','/campus.svg':'image/svg+xml'}
+const assets={'/':'text/html','/app.js':'text/javascript','/campus.js':'text/javascript','/engine.js':'text/javascript','/map.js':'text/javascript','/campus-map.js':'text/javascript','/linden.js':'text/javascript','/style.css':'text/css','/campus.svg':'image/svg+xml'}
 const bindings=[['browser','127.0.0.1',4191,'127.0.0.1',web]]
 if(process.argv.includes('--phones'))bindings.push(['android','127.0.0.1',4188,'127.0.0.1','https://localhost'],['ios',process.env.LINDEN_IP,4189,'morpheus.local','capacitor://localhost'])
 for(const [device,ip,port,host,origin] of bindings) {

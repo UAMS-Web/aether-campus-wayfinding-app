@@ -279,6 +279,12 @@ components:
           description: >-
             The distance the step covers. The steps add up to the route's
             `distance`.
+        coordinate:
+          type: integer
+          minimum: 0
+          description: >-
+            Optional. The index in `geometry.coordinates` where the step
+            begins. It does not decrease from one step to the next.
     Failure:
       type: object
       required: [version, status, reason, message, directory_url]

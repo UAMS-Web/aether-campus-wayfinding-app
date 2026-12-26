@@ -6,10 +6,10 @@ import {campus, sampleRequest} from './src/campus.js'
 const prefix = '/!/aether-campus-wayfinding/'
 const assets = new Map(Object.entries({
   '/':'text/html','/app.js':'text/javascript','/campus.js':'text/javascript',
-  '/engine.js':'text/javascript','/style.css':'text/css','/campus.svg':'image/svg+xml'
+  '/engine.js':'text/javascript','/map.js':'text/javascript','/campus-map.js':'text/javascript','/linden.js':'text/javascript','/style.css':'text/css','/campus.svg':'image/svg+xml'
 }))
 
-// Only serve the six bundled files and fictional version 1 responses.
+// Only serve the bundled files and fictional version 1 responses.
 export function testServer(getName = () => readFile(new URL('./library.txt',import.meta.url),'utf8')) {
   return createServer(async (req,res) => {
     res.setHeader('Cache-Control','no-store')
