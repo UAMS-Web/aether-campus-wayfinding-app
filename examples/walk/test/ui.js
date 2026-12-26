@@ -18,7 +18,7 @@ test('bundled walk on a narrow screen with a renamed campus', async t => {
     }
     if (url.pathname === '/campus.js') {
       const src = await readFile('www/campus.js','utf8')
-      return route.fulfill({contentType:'text/javascript',body:src.replace('Linden College','Sample Park')})
+      return route.fulfill({contentType:'text/javascript',body:src.replace('Linden College','Sample Park').replace("entrance:'Iron arch'",'entrance:null')})
     }
     await route.fulfill({path:'www'+(url.pathname === '/' ? '/index.html' : url.pathname)})
   })
@@ -106,6 +106,8 @@ test('bundled walk on a narrow screen with a renamed campus', async t => {
   await tap('#swap')
   await tap('#find')
   assert.match(await read('#title'),/Library → Garden Gate/)
+  // The gate has no named entrance here, so its name is not printed a second time.
+  assert.equal(await p.locator('#map .map-to').count(), 0)
   const reversed = (await points('map-route')).split(' ')
   await tap('#edit')
   assert.equal(await p.locator('#map *').count(), 0)

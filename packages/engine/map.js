@@ -173,8 +173,10 @@ export function createMap(svg, campus) {
       label(line[0], 'A', 'map-letter', 4)
       node('rect', {class: 'map-end', x: ex - 9 * px, y: ey - 9 * px, width: 18 * px, height: 18 * px, 'stroke-width': 2 * px})
       label(line.at(-1), 'B', 'map-letter', 4)
-      label(line[0], route.from.entrance || route.from.title, 'map-label map-entrance map-from', 38)
-      label(line.at(-1), route.to.entrance || route.to.title, 'map-label map-entrance map-to', 25)
+      // An end with no named entrance already has its place label, unless this campus is not drawn.
+      const name = end => end.entrance || (local.places.length ? '' : end.title)
+      if (name(route.from)) label(line[0], name(route.from), 'map-label map-entrance map-from', 38)
+      if (name(route.to)) label(line.at(-1), name(route.to), 'map-label map-entrance map-to', 25)
     }
   }
 
