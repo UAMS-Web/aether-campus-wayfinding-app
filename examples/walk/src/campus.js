@@ -6,9 +6,15 @@ const nodes = {gate:[0,0], fountain:[80,0], library:[180,0], cafe:[80,60], east:
 const gate = {id:'gate', title:'Garden Gate', entrance:'Iron arch', arrival:'Look for the green arch.', ...point(0,0)}
 const library = {id:'library', title:'Library', entrance:'South doors', arrival:'Look for the brass book sign.', ...point(180,0)}
 const terrace = {id:'terrace', title:'Sun Terrace', entrance:null, arrival:null, ...point(380,0)}
+// As the server's place list sends them.
+const place = ({id,title,lat,lng},slug,name,floor) => ({id,title,kind:'point_of_interest',category:{slug,title:name},floor,lat,lng})
 export const campus = {
   name:'Linden College',
-  places:[gate,library,terrace],
+  places:[
+    place(gate,'outdoors','Outdoors',null),
+    place(library,'study','Study spaces','Level 1'),
+    place(terrace,'outdoors','Outdoors',null)
+  ],
   endpoint:'https://example.invalid/!/aether-campus-wayfinding/route'
 }
 

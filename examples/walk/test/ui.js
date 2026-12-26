@@ -220,6 +220,60 @@ test('written directions work when steps carry no usable coordinate', async t =>
   assert.deepEqual(errors,[])
 })
 
+test('places are searched by name, category and floor the same way offline and from a server', async t => {
+  const server = testServer(()=>'Library')
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  t.after(()=>server.close())
+  const browser = await chromium.launch({channel:'chrome'})
+  t.after(()=>browser.close())
+  for (const home of ['https://walk.test','http://127.0.0.1:'+server.address().port]) {
+    const p = await browser.newPage({viewport:{width:320,height:640},hasTouch:true})
+    p.setDefaultTimeout(3000)
+    const errors = []
+    p.on('pageerror',e => errors.push(e.message))
+    await p.route('https://walk.test/**',route => {
+      const {pathname} = new URL(route.request().url())
+      return route.fulfill({path:'www'+(pathname === '/' ? '/index.html' : pathname)})
+    })
+    await p.goto(home)
+    await p.waitForSelector('#find:enabled')
+    const gate = 'Garden Gate · Outdoors', library = 'Library · Study spaces · Level 1', terrace = 'Sun Terrace · Outdoors'
+    const state = async () => [await p.locator('#from option').allTextContents(), await p.textContent('#found-from')]
+    assert.deepEqual(await state(), [[gate,library,terrace], ''], home)
+    assert.deepEqual(await p.locator('#category-from option').allTextContents(), ['All categories','Outdoors','Study spaces'])
+    if (process.env.SHOT_PLACES) await p.screenshot({path:process.env.SHOT_PLACES})
+    for (const [search, options, found] of [['LIB',[library],'1 place'], ['study',[library],'1 place'], ['level 1',[library],'1 place'],
+      ['outdoor',[gate,terrace],'2 places'], ['zzz',['No matches'],'No places match. Try another word or category.']]) {
+      await p.fill('#search-from',search)
+      assert.deepEqual(await state(), [options,found], search)
+    }
+    // Nothing is chosen while nothing matches, and the last choice comes back.
+    await p.tap('#find')
+    assert.match(await p.innerText('#error'),/Choose a start/)
+    await p.fill('#search-from','')
+    assert.deepEqual(await state(), [[gate,library,terrace], '3 places'])
+    assert.equal(await p.inputValue('#from'),'gate')
+    assert.equal(await p.getAttribute('#found-from','role'),'status')
+    await p.selectOption('#category-from','study')
+    assert.deepEqual(await state(), [[library],'1 place'])
+    assert.equal(await p.locator('#to option').count(),3,'the other list is not narrowed')
+    await p.selectOption('#category-from','')
+    assert.deepEqual(await state(), [[gate,library,terrace], '3 places'])
+    // Swapping while a search matches nothing keeps both places.
+    await p.selectOption('#from','gate')
+    await p.selectOption('#to','library')
+    await p.fill('#search-to','zzz')
+    await p.tap('#swap')
+    assert.deepEqual([await p.inputValue('#from'), await p.inputValue('#to')], ['library','gate'])
+    assert.deepEqual([await p.inputValue('#search-to'), await p.textContent('#found-to')], ['',''])
+    await p.tap('#find')
+    await p.waitForSelector('#start')
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
+    assert.deepEqual(errors,[])
+    await p.close()
+  }
+})
+
 test('search, refresh, retry and walk using real HTTP', async t => {
   let title = 'Library'
   const server = testServer(()=>{

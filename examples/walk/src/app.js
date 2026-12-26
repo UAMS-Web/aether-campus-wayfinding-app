@@ -1,4 +1,4 @@
-import {createEngine, createServerEngine, directions} from './engine.js'
+import {createEngine, createServerEngine, directions, placeCategories, placeCategory, searchPlaces} from './engine.js'
 import {campus, sampleRequest} from './campus.js'
 import {createMap, closures} from './map.js'
 import campusMap from './campus-map.js'
@@ -14,20 +14,34 @@ const map = createMap(el('#map'), campusMap)
 put('#campus', document.querySelector('meta[name="campus-name"]')?.content || campus.name)
 const reload = el('#reload')
 let directory = []
-function populate(select, term = '') {
-  const previous = select.value
-  select.replaceChildren()
-  for (const p of directory) {
-    if (p.title.toLowerCase().includes(term.trim().toLowerCase()))
-      select.add(new Option(p.title,p.id))
+const picked = new Map()   // the last place each list had selected, kept while a search matches nothing
+function populate(select) {
+  const search = el('#search-'+select.id).value, category = el('#category-'+select.id).value
+  if (select.value) picked.set(select,select.value)
+  const found = searchPlaces(directory,{search,category})
+  select.replaceChildren(...found.map(p =>
+    new Option([p.title,placeCategory(p)?.title,p.floor].filter(Boolean).join(' · '),p.id)))
+  if (!found.length) select.add(new Option('No matches',''))
+  if (found.some(p=>p.id===picked.get(select))) select.value = picked.get(select)
+  return found.length
+}
+for (const select of [from,to]) {
+  const filter = () => {
+    reset()
+    const count = populate(select)
+    put('#found-'+select.id,!count ? 'No places match. Try another word or category.' : count === 1 ? '1 place' : count+' places')
   }
-  if (!select.length) select.add(new Option('No matches',''))
-  if ([...select.options].some(o=>o.value===previous)) select.value = previous
+  el('#search-'+select.id).oninput = filter
+  el('#category-'+select.id).onchange = filter
 }
 function showPlaces(places) {
   directory = places
   for (const select of [from,to]) {
+    const category = el('#category-'+select.id), categories = placeCategories(places)
     el('#search-'+select.id).value = ''
+    category.replaceChildren(new Option('All categories',''),...categories.map(c=>new Option(c.title,c.slug)))
+    category.hidden = !categories.length
+    put('#found-'+select.id,'')
     populate(select)
   }
   if (from.value === to.value) to.selectedIndex = 1
@@ -57,11 +71,6 @@ if (base) {
   put('.hint','Refresh places to see campus changes.')
   reload.hidden = false
   reload.onclick = refresh
-  for (const select of [from,to]) {
-    const search = el('#search-'+select.id)
-    search.hidden = false
-    search.oninput = () => { reset(); populate(select,search.value) }
-  }
   refresh()
 } else showPlaces(campus.places)
 
@@ -77,7 +86,7 @@ function reset() {
 }
 el('form').onchange = reset
 el('#swap').onclick = () => {
-  const old = from.value, destination = to.value
+  const [old,destination] = [from,to].map(select => select.value || picked.get(select))
   showPlaces(directory)
   from.value = destination
   to.value = old

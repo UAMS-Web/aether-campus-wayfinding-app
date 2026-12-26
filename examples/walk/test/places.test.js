@@ -1,0 +1,68 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {placeCategories, placeCategory, searchPlaces} from '@aether/wayfinding'
+
+const place = (id, title, category = null, floor = null) => ({id, title, category, floor})
+const food = {slug:'food', title:'Food and drink'}, clinic = {slug:'clinic', title:'Clinics'}
+const places = [
+  place('a', 'Bistro', food, 'Level 1'),
+  place('b', 'Clinic Garden'),
+  place('c', 'Heart Clinic', clinic, 'Level 2'),
+  place('d', 'Café Élan', food, 'Level 12'),
+  place('e', 'Children’s Wing', {slug:'building', title:null}, 'Rez-de-chaussée')
+]
+const ids = (search, category) => searchPlaces(places, {search, category}).map(p => p.id).join('')
+
+test('part of a title, category or floor finds places, title matches first', () => {
+  assert.equal(ids('istr'), 'a')
+  assert.equal(ids('clinic'), 'bc')
+  assert.equal(ids('drink'), 'ad')
+  assert.equal(ids('level'), 'acd')
+  const mixed = [place('x', 'Lobby', {slug:'c', title:'Cafes'}), place('y', 'Cafe')]
+  assert.deepEqual(searchPlaces(mixed, {search:'cafe'}).map(p => p.id), ['y', 'x'])
+})
+
+test('every word must be found, in any of the three, and the whole phrase counts for more', () => {
+  assert.equal(ids('level drink'), 'ad')
+  assert.equal(ids('heart 2'), 'c')
+  assert.equal(ids('garden heart'), '')
+  const floors = [place('x', 'Desk 1', null, 'Level 3'), place('y', 'Desk', null, 'Level 1')]
+  assert.deepEqual(searchPlaces(floors, {search:'level 1'}).map(p => p.id), ['y', 'x'])
+  const titles = [place('x', 'Hall of the Garden'), place('y', 'Garden Hall')]
+  assert.deepEqual(searchPlaces(titles, {search:'garden hall'}).map(p => p.id), ['y', 'x'])
+})
+
+test('case, accents, apostrophes and spacing are ignored either way', () => {
+  for (const search of ['cafe elan', 'CAFÉ', 'Cafe\u0301', '  café   élan ']) assert.equal(ids(search), 'd', search)
+  assert.equal(ids("children's"), 'e')
+  assert.equal(ids('REZ-DE-CHAUSSEE'), 'e')
+  assert.deepEqual(searchPlaces([place('x', 'Cafe')], {search:'café'}).map(p => p.id), ['x'])
+})
+
+test('a category narrows the list with or without text, and clearing both brings every place back', () => {
+  assert.equal(ids('', 'food'), 'ad')
+  assert.equal(ids('level 1', 'food'), 'ad')
+  assert.equal(ids('garden', 'food'), '')
+  assert.equal(ids('', 'gone'), '')
+  for (const all of [searchPlaces(places), searchPlaces(places, {search:'  ', category:''})]) assert.deepEqual(all, places)
+})
+
+test('places with no category or floor are listed and found by title', () => {
+  assert.equal(ids('garden'), 'b')
+  const odd = [{id:'1', title:'One'}, {id:'2', title:'Two', category:'text', floor:7}, {id:'3', title:'Three', category:{}, floor:''}]
+  assert.deepEqual(searchPlaces(odd), odd)
+  assert.deepEqual(searchPlaces(odd, {search:'t'}).map(p => p.id), ['2', '3'])
+  assert.deepEqual(placeCategories(odd), [])
+})
+
+test('nothing matching gives an empty list', () => {
+  assert.equal(ids('zzz'), '')
+  assert.deepEqual(searchPlaces([], {search:'a'}), [])
+})
+
+test('categories are listed once by title, and one with only a slug or a title still works', () => {
+  assert.deepEqual(placeCategories(places), [{slug:'building', title:'building'}, clinic, food])
+  assert.deepEqual(placeCategory({category:{slug:null, title:'Shops'}}), {slug:'Shops', title:'Shops'})
+  assert.equal(ids('', 'building'), 'e')
+  assert.equal(ids('building'), 'e')
+})
