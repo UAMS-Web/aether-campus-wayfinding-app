@@ -213,6 +213,10 @@ test('the closed sign and its word are on screen, clear of both route ends and o
         assert(r <= ex - half || l >= ex + half || b <= ey - half || t >= ey + half, name + ' clear of the markers')
       }
     }
+    const [l, r, t, b] = boxes[1]
+    const line = coordinates.map(p => project(at(...p)))
+    assert(!line.slice(1).some(([bx, by], i) => Math.max(line[i][0], bx) > l && Math.min(line[i][0], bx) < r &&
+      Math.max(line[i][1], by) > t && Math.min(line[i][1], by) < b), name + ' word off the route')
     return [cx, cy]
   }
   const path = (...points) => closedLine(...points.map(p => at(...p))).geometry
@@ -220,6 +224,8 @@ test('the closed sign and its word are on screen, clear of both route ends and o
   check('middle off screen', detour, path([80,0],[180,0],[900,0]))
   check('only at the edge', detour, path([215,60],[215,-900]))
   check('beside the end', [[0,0],[130,0],[130,60],[180,60],[180,0]], path([130,0],[180,0]))
+  check('beside a turn', detour, path([65,0],[65,60]))
+  check('passing the end', detour, path([192,90],[192,30]))
   // Leaving the start away from the route, the sign stays on the closed path.
   const [west] = check('short, at the start', [[0,0],[180,0]], path([0,0],[-60,0]))
   assert(west < project(at(0,0))[0])

@@ -218,11 +218,15 @@ function placeSign(places, view, px, walking) {
     return l >= view.x && r <= view.x + view.w && t >= view.y && b <= view.y + view.h &&
       !ends.some(([ex, ey]) => l < ex + 10 * px && r > ex - 10 * px && t < ey + 10 * px && b > ey - 10 * px)
   }
+  const onRoute = ([x, y], [left, right, top, bottom]) => {
+    const box = {x: x + left * px, y: y + top * px, w: (right - left) * px, h: (bottom - top) * px}
+    return walking.some((a, i) => walking[i + 1] && within(a, walking[i + 1], box))
+  }
   let best = null, least = Infinity
   for (const at of places) {
     const icon = (fits(at, [-10, 10, -10, 10]) ? 0 : 4) + (walking.length && gap(at, walking) < 12 * px ? 1 : 0)
     for (const word of WORDS) {
-      const cost = icon + (fits(at, word.box) ? 0 : 2)
+      const cost = icon + (fits(at, word.box) ? 0 : 2) + (onRoute(at, word.box) ? 1 : 0)
       if (cost < least) [best, least] = [{at, word}, cost]
       if (!cost) return best
     }
