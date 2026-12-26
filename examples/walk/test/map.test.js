@@ -89,6 +89,14 @@ test('stairs that drift from the line, or are split by one of its points, are ma
   assert.deepEqual(walked([[0,0],[10,0],[20,0]], [[9.1,0],[10.9,0]]), [[[9.1,0],[10,0],[10.9,0]]])
 })
 
+test('short stairs between turns are marked over exactly their own length', () => {
+  for (const height of [0.9, 1, 2, 3, 4, 5])
+    assert.deepEqual(walked([[-20,0],[0,0],[0,height],[20,height]], [[0,0],[0,height]]), [[[0,0],[0,height]]])
+  assert.deepEqual(walked([[0,20],[0,0],[3,0],[3,20]], [[0,0],[3,0]]), [[[0,0],[3,0]]])
+  for (const count of [1, 4, 100])
+    assert(Math.abs(length(walked([[-50,0],[50,0]], fine([0,0], [10,0], count))) - 10) < 0.01)
+})
+
 test('stairs are walked though the line has no point where they begin or end', () => {
   assert.deepEqual(walked([[0,0],[200,0]], [[80,0],[180,0]]), [[[80,0],[180,0]]])
   assert.deepEqual(walked([[100,0],[0,0]], [[40,0],[60,0]]), [[[60,0],[40,0]]])

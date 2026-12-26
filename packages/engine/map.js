@@ -58,103 +58,74 @@ function gap([px, py], line) {
   }))
 }
 
-const STEP = 0.25   // meters between the points of a route that are compared with a way
-const WINDOW = 1.5  // how far along a path its direction is read, so finely drawn points do not decide it
 const PARALLEL = Math.cos(10 * Math.PI / 180)
 
-// A path in meters that can be read by the distance along it.
-function measured(points) {
-  const at = [0]
-  for (let i = 1; i < points.length; i++) at.push(at[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]))
-  const length = at.at(-1)
-  // The segment holding a distance, and the fraction of the way along it.
-  const find = s => {
-    let low = 0, high = at.length - 2
-    while (low < high) {
-      const mid = (low + high + 1) >> 1
-      if (at[mid] <= s) low = mid
-      else high = mid - 1
-    }
-    return [low, Math.max(0, Math.min(1, (s - at[low]) / (at[low + 1] - at[low] || 1)))]
-  }
-  const point = (list, s) => {
-    const [i, t] = find(s)
-    return list[i].map((value, axis) => value + (list[i + 1][axis] - value) * t)
-  }
-  // The directions the path takes just before and just after a distance along it.
-  const directions = s => [[s - WINDOW * 2, s], [s, s + WINDOW * 2]].flatMap(([from, to]) => {
-    const [ax, ay] = point(points, Math.max(0, from)), [bx, by] = point(points, Math.min(length, to))
-    const size = Math.hypot(bx - ax, by - ay)
-    return size > 1e-6 ? [[(bx - ax) / size, (by - ay) / size]] : []
-  })
-  return {at, length, find, point, directions}
-}
-
 /**
- * The parts of the line that run along the way, each a line of its own. A point of the line counts where
- * the way passes beside it heading the same way or the opposite one, so a path that only branches off or
- * crosses does not, however finely either is drawn. A stretch shorter than `within` meters, or than half
- * of a shorter line, is only a touch. `project` turns positions into meters.
+ * The parts of the line that run along the way, each a line of its own. A segment of the line counts where
+ * a segment of the way lies beside it heading the same way or the opposite one, so a path that only
+ * branches off or crosses does not. The way is expected to be drawn from the same positions the line is
+ * planned over: points scattered about a path turn its segments too far to count. A stretch shorter than
+ * `within` meters, or than half of a shorter line or way, is only a touch. `project` turns positions into
+ * meters.
  */
 export function walked(line, way, within = 1, project = point => point) {
-  if (line.length < 2 || way.length < 2) return []
-  const flat = way.map(project), meters = line.map(project), route = measured(meters), side = measured(flat)
-  if (!route.length || !side.length) return []
-  const xs = flat.map(p => p[0]), ys = flat.map(p => p[1])
-  const box = [Math.min(...xs) - within, Math.min(...ys) - within, Math.max(...xs) + within, Math.max(...ys) + within]
+  const route = line.map(project), side = way.map(project)
+  const segments = points => points.slice(1).flatMap((to, i) => {
+    const [x, y] = points[i], length = Math.hypot(to[0] - x, to[1] - y)
+    return length ? [{i, x, y, length, ux: (to[0] - x) / length, uy: (to[1] - y) / length}] : []
+  })
+  const ways = segments(side)
+  let total = 0
+  const own = segments(route).map(segment => {
+    const start = total
+    total += segment.length
+    return {...segment, start}
+  })
 
-  function beside(s) {
-    const [x, y] = route.point(meters, s)
-    if (x < box[0] || y < box[1] || x > box[2] || y > box[3]) return false
-    let headings
-    return flat.slice(1).some((to, i) => {
-      const from = flat[i], dx = to[0] - from[0], dy = to[1] - from[1], size = Math.hypot(dx, dy)
-      if (!size) return false
-      const t = ((x - from[0]) * dx + (y - from[1]) * dy) / (size * size)
-      // Past either end of the way is not beside it.
-      if ((i === 0 && t * size < -0.001) || (i === flat.length - 2 && (t - 1) * size > 0.001)) return false
-      const near = Math.max(0, Math.min(1, t))
-      if (Math.hypot(x - from[0] - near * dx, y - from[1] - near * dy) > within) return false
-      // The segment being walked must not turn away from this one, as it does just past a corner.
-      const [k] = route.find(s), ex = meters[k + 1][0] - meters[k][0], ey = meters[k + 1][1] - meters[k][1]
-      if (Math.abs(ex * dx + ey * dy) < Math.hypot(ex, ey) * size * Math.SQRT1_2) return false
-      headings ??= route.directions(s)
-      return side.directions(side.at[i] + near * size)
-        .some(([u, v]) => headings.some(([p, q]) => Math.abs(u * p + v * q) >= PARALLEL))
-    })
-  }
-
-  // Where between a point that counts and one that does not the change falls.
-  const edge = (inside, outside) => {
-    for (let i = 0; i < 12; i++) {
-      const mid = (inside + outside) / 2
-      if (beside(mid)) inside = mid
-      else outside = mid
+  // The distances along the line, in meters from its start, that have the way beside them.
+  const reach = axis => [Math.min(...side.map(p => p[axis])) - within, Math.max(...side.map(p => p[axis])) + within]
+  const [left, right] = reach(0), [top, bottom] = reach(1)
+  const nearby = own.filter(a => {
+    const x = a.x + a.ux * a.length, y = a.y + a.uy * a.length
+    return Math.max(a.x, x) >= left && Math.min(a.x, x) <= right && Math.max(a.y, y) >= top && Math.min(a.y, y) <= bottom
+  })
+  const covered = nearby.flatMap(a => ways.flatMap(b => {
+    if (Math.abs(a.ux * b.ux + a.uy * b.uy) < PARALLEL) return []
+    // Where the way's segment begins and ends, seen from this one.
+    const ends = [0, b.length].map(t => (b.x + b.ux * t - a.x) * a.ux + (b.y + b.uy * t - a.y) * a.uy)
+    let low = Math.max(0, Math.min(...ends)), high = Math.min(a.length, Math.max(...ends))
+    // The distance to the side changes evenly along the segment, so the part near enough is one stretch.
+    const off = (a.x - b.x) * b.uy - (a.y - b.y) * b.ux, turn = a.ux * b.uy - a.uy * b.ux
+    if (Math.abs(turn) < 1e-9) {
+      if (Math.abs(off) > within) return []
+    } else {
+      const [from, to] = [(-within - off) / turn, (within - off) / turn].sort((p, q) => p - q)
+      low = Math.max(low, from)
+      high = Math.min(high, to)
     }
-    return Math.round(inside * 100) / 100
-  }
-  const steps = Math.ceil(route.length / STEP)
-  const stops = [...new Set([...route.at, ...Array.from({length: steps + 1}, (_, i) => route.length * i / steps)])].sort((a, b) => a - b)
+    return high > low ? [[a.start + low, a.start + high]] : []
+  })).sort((a, b) => a[0] - b[0])
+
   const runs = []
-  let start = null, last = 0
-  for (const s of stops) {
-    if (beside(s)) start ??= s === 0 ? 0 : edge(s, last)
-    else if (start !== null) {
-      runs.push([start, edge(last, s)])
-      start = null
-    }
-    last = s
+  for (const [low, high] of covered) {
+    const last = runs.at(-1)
+    if (last && low <= last[1] + 0.05) last[1] = Math.max(last[1], high)
+    else runs.push([low, high])
   }
-  if (start !== null) runs.push([start, route.length])
 
-  const least = Math.min(within, route.length / 2)
+  const least = Math.min(within, total / 2, ways.reduce((sum, b) => sum + b.length, 0) / 2)
   // The position at a distance along the line, in the line's own coordinates.
   const position = s => {
-    const i = route.at.findIndex(d => Math.abs(d - s) < 0.02)
-    return i < 0 ? route.point(line, s) : line[i]
+    const a = own.find(segment => s <= segment.start + segment.length + 1e-9) ?? own.at(-1)
+    const t = Math.max(0, Math.min(1, (s - a.start) / a.length))
+    if (t < 1e-6) return line[a.i]
+    if (t > 1 - 1e-6) return line[a.i + 1]
+    return line[a.i].map((value, axis) => value + (line[a.i + 1][axis] - value) * t)
   }
-  return runs.filter(([from, to]) => to - from > least + 0.01).map(([from, to]) => [
-    position(from), ...line.filter((_, i) => route.at[i] > from + 0.02 && route.at[i] < to - 0.02), position(to)
+  return runs.filter(([from, to]) => to - from > least + 1e-6).map(([from, to]) => [
+    position(from),
+    ...own.filter(a => a.start > from + 1e-6 && a.start < to - 1e-6).map(a => line[a.i]),
+    position(to)
   ])
 }
 
