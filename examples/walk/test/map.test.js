@@ -63,12 +63,21 @@ test('a campus is near a walk that passes any part of its features', () => {
   assert(comesNear([[300,0],[310,0]], longWay))
   assert(comesNear([[-900,100],[900,100]], [[[0,0]]]))
   assert(!comesNear([[5000,0],[5100,0]], longWay))
+  // Two long segments that cross, with every end far from the other.
+  assert(comesNear([[-900,0],[900,0]], [[[0,-900],[0,900]]]))
+})
+
+test('stairs are walked though the line has no point where they begin or end', () => {
+  assert.deepEqual(walked([[0,0],[200,0]], [[80,0],[180,0]]), [[[80,0],[180,0]]])
+  assert.deepEqual(walked([[100,0],[0,0]], [[40,0],[60,0]]), [[[60,0],[40,0]]])
 })
 
 // Enough of an svg element for createMap to draw into.
 function drawing() {
   const svg = {clientWidth: 560, clientHeight: 280, nodes: [], attributes: {},
-    setAttribute(key, value) { this.attributes[key] = value }, addEventListener() {},
+    listeners: {}, setAttribute(key, value) { this.attributes[key] = value },
+    addEventListener(name, listener) { this.listeners[name] = listener },
+    getBoundingClientRect() { return {left: 0, top: 0} },
     append(node) { this.nodes.push(node) }, replaceChildren() { this.nodes = [] }}
   globalThis.document = {createElementNS: (ns, name) => ({name, attributes: {}, setAttribute(key, value) { this.attributes[key] = value }})}
   svg.named = name => svg.nodes.filter(n => n.attributes.class?.split(' ').includes(name))
@@ -95,6 +104,54 @@ test('after closing in on a long route, zooming out reaches the whole of it agai
   map.zoom(1.5)
   map.zoom(1/1.5)
   assert(whole > 2000 && Math.abs(svg.width() - whole) < 1e-6, svg.width()+' '+whole)
+})
+
+// Redraws at a new screen size, as turning the phone does.
+const turn = (svg, map) => { [svg.clientWidth, svg.clientHeight] = [svg.clientHeight, svg.clientWidth]; map.highlight(null) }
+const pointer = (svg, name, pointerId, clientX, clientY) => svg.listeners['pointer' + name]({pointerId, clientX, clientY})
+const near = (a, b) => Math.abs(a - b) < 1e-6
+
+test('a route refitted after turning the screen can be zoomed out to again', () => {
+  const svg = drawing(), map = createMap(svg, campusMap)
+  ;[svg.clientWidth, svg.clientHeight] = [320, 640]
+  map.show(walk({title:'Library'}, at(0,0), at(0,3000)))
+  turn(svg, map)
+  const whole = svg.width()
+  map.zoom(1.5)
+  map.zoom(1/1.5)
+  assert(near(svg.width(), whole), svg.width()+' '+whole)
+})
+
+test('a view is refitted on a new size until the visitor moves it', () => {
+  const fitted = act => {
+    const svg = drawing(), map = createMap(svg, campusMap)
+    map.show(walk({title:'Library'}, at(0,0), at(3000,0)))
+    act(svg, map)
+    const scale = svg.width() / svg.clientWidth
+    turn(svg, map)
+    return !near(svg.width() / svg.clientWidth, scale)
+  }
+  assert(fitted(() => {}))
+  assert(fitted((svg, map) => map.zoom(1/1.5)), 'a zoom at its limit')
+  assert(!fitted((svg, map) => map.pan(0.25, 0)), 'arrow pan')
+  assert(!fitted(svg => { pointer(svg,'down',1,10,10); pointer(svg,'move',1,60,10) }), 'drag')
+  assert(!fitted(svg => { pointer(svg,'down',1,100,100); pointer(svg,'down',2,200,100); pointer(svg,'move',2,300,100) }), 'pinch')
+})
+
+test('pinching out after closing in reaches the whole of a long route', () => {
+  const svg = drawing(), map = createMap(svg, campusMap)
+  map.show(walk({title:'Library'}, at(0,0), at(3000,0)))
+  const whole = svg.width()
+  map.zoom(2)
+  pointer(svg,'down',1,100,100); pointer(svg,'down',2,500,100); pointer(svg,'move',2,150,100)
+  assert(near(svg.width(), whole), svg.width()+' '+whole)
+})
+
+test('an end named like a path is not written twice', () => {
+  const svg = drawing(), map = createMap(svg, campusMap)
+  const path = campusMap.ways.find(way => way.label).label
+  map.show(walk({title:path}, at(0,0), at(80,0)))
+  assert.deepEqual(svg.named('map-to'), [])
 })
 
 test('the map names all six places and the sample walks follow its paths', async () => {

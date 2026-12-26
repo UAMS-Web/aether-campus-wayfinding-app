@@ -57,19 +57,40 @@ function gap([px, py], line) {
   }))
 }
 
-/** The parts of the line that run along the way, as pairs of points. Meters. */
-export function walked(line, way, within = 1) {
+/**
+ * The parts of the line that run along the way, as pairs of points. A segment of the line counts where
+ * it overlaps a segment of the way for more than `within` meters, so neither needs a point where the
+ * other begins or ends. `project` turns positions into meters.
+ */
+export function walked(line, way, within = 1, project = point => point) {
+  const flat = way.map(project)
   return line.slice(1).flatMap((end, i) => {
     const start = line[i]
-    const middle = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2]
-    const moves = start[0] !== end[0] || start[1] !== end[1]
-    return moves && [start, middle, end].every(point => gap(point, way) <= within) ? [[start, end]] : []
+    const [ax, ay] = project(start), [bx, by] = project(end)
+    const dx = bx - ax, dy = by - ay, length = Math.hypot(dx, dy)
+    if (!length) return []
+    // Fraction of the way along this segment of the line that is nearest to a point.
+    const along = ([px, py]) => Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (length * length)))
+    const between = t => t === 0 ? start : t === 1 ? end : start.map((value, axis) => value + (end[axis] - value) * t)
+    return flat.slice(1).flatMap((to, j) => {
+      const side = [flat[j], to]
+      const [low, high] = side.map(along).sort((a, b) => a - b)
+      const beside = t => gap([ax + dx * t, ay + dy * t], side) <= within
+      return (high - low) * length > within && beside(low) && beside(high) ? [[between(low), between(high)]] : []
+    })
   })
+}
+
+// Whether two segments cross each other, which no distance from their ends shows.
+function cross(a, b, c, d) {
+  const side = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]))
+  return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0
 }
 
 /** Whether the line and any of the shapes pass within a distance of each other. Meters. */
 export function comesNear(line, shapes, within = NEAR) {
-  return shapes.some(shape => line.some(point => gap(point, shape) < within) || shape.some(point => gap(point, line) < within))
+  return shapes.some(shape => line.some(point => gap(point, shape) < within) || shape.some(point => gap(point, line) < within) ||
+    line.slice(1).some((end, i) => shape.slice(1).some((to, j) => cross(line[i], end, shape[j], to))))
 }
 
 /** Give the view a new screen size, keeping its center and scale. */
@@ -123,8 +144,10 @@ export function createMap(svg, campus) {
     if (!view) return
     const now = size()
     // A view the visitor has not moved is fitted again, so turning the screen crops nothing.
-    if (drawn && (drawn.width !== now.width || drawn.height !== now.height))
+    if (drawn && (drawn.width !== now.width || drawn.height !== now.height)) {
       view = framed ? fitView(framed, now.width / now.height) : resizeView(view, drawn, now)
+      if (framed) widest = Math.max(LARGEST, view.w)
+    }
     drawn = now
     const px = view.w / now.width   // meters per screen pixel, so lines and text keep their size
     const local = onCampus() ? campus : {areas: [], ways: [], places: []}
@@ -172,10 +195,8 @@ export function createMap(svg, campus) {
     }
 
     // Drawn again over the route, which would otherwise hide them on the very paths being walked.
-    const trail = route ? route.geometry.coordinates.map(project) : []
-    const degrees = new Map(trail.map((point, i) => [point, route.geometry.coordinates[i]]))
-    for (const way of local.ways) for (const part of walked(trail, way.line.map(project)))
-      mark({kind: way.kind, line: part.map(point => degrees.get(point))}, ' map-over', 13)
+    if (route) for (const way of local.ways) for (const part of walked(route.geometry.coordinates, way.line, 1, project))
+      mark({kind: way.kind, line: part}, ' map-over', 13)
     for (const place of local.places) {
       const [x, y] = project(place.at)
       if (place.kind === 'fountain') node('circle', {class: 'map-fountain', cx: x, cy: y, r: 6 * px, 'stroke-width': 2 * px})
@@ -193,7 +214,7 @@ export function createMap(svg, campus) {
       node('rect', {class: 'map-end', x: ex - 9 * px, y: ey - 9 * px, width: 18 * px, height: 18 * px, 'stroke-width': 2 * px})
       label(line.at(-1), 'B', 'map-letter', 4)
       // An end with no named entrance already has its place label, unless this campus is not drawn.
-      const labeled = new Set([...local.areas, ...local.places].map(feature => feature.label))
+      const labeled = new Set([...local.areas, ...local.ways, ...local.places].map(feature => feature.label))
       const name = end => end.entrance || (labeled.has(end.title) ? '' : end.title)
       if (name(route.from)) label(line[0], name(route.from), 'map-label map-entrance map-from', 38)
       if (name(route.to)) label(line.at(-1), name(route.to), 'map-label map-entrance map-to', 25)
@@ -265,7 +286,11 @@ export function createMap(svg, campus) {
       if (part) fit(part.map(project))
     },
     canFitStep: () => current !== null && Boolean(parts[current]),
-    zoom(factor) { if (view) { framed = null; view = zoomView(view, factor, 0.5, 0.5, widest); draw() } },
+    zoom(factor) {
+      const next = view && zoomView(view, factor, 0.5, 0.5, widest)
+      // A zoom already at its limit moves nothing, so the view still counts as fitted.
+      if (next && next.w !== view.w) { framed = null; view = next; draw() }
+    },
     pan(dx, dy) { if (view) { framed = null; view = panView(view, dx, dy); draw() } }
   }
 }
