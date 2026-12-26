@@ -195,14 +195,14 @@ The estimates were about 3.5 times the true distance at 3 ft and twice at 16 ft.
 
 ##### Calibrated runs, with the antenna connected
 
-The supplied antenna was attached and stood on a desk. The phone was held upright at the antenna's height, with its back to the antenna. Two runs at 1 m (18 s and 39 s) gave 45 readings with a median of -41 dBm, and the PC then advertised -41 dBm as its measured power. Four earlier 1 m runs with the phone resting on the desk had medians from -37 to -51 dBm and were not used.
+The supplied antenna was attached and stood on a desk. The phone was held upright at the antenna's height, with its back to the antenna. Two runs at 1 m (18 s and 38 s) gave 45 readings with a median of -41 dBm, and the PC then advertised -41 dBm as its measured power. Earlier 1 m runs with the phone resting on the desk had medians from -37 to -51 dBm and were not used.
 
 | Separation | Run length | Matches | Signal (dBm) | Estimated distance, median and range | Classification |
 | --- | --- | --- | --- | --- | --- |
 | 3 ft (0.91 m) | 36 s | 30 | -47 to -39, median -45 | 1.20 m (1.09 to 1.51) | 30 near |
 | 16 ft (4.88 m) | 33 s | 29 | -63 to -55, median -59 | 5.27 m (4.95 to 6.18) | 29 far |
 
-The median estimate was about 31% above the true distance at 3 ft and 8% above it at 16 ft. These are single runs at each distance, with one phone, position and room, and they do not establish how accurate ranging is elsewhere. Neither set of figures compares with the phone transmitters above. Unlike the Moto G, which labeled 16 ft as near, the S21 labeled it far. The spread within each run, and between positions at 1 m, supports the decision not to act on a single estimate.
+The median estimate was about 32% above the true distance at 3 ft and 8% above it at 16 ft. These are single runs at each distance, with one phone, position and room, and they do not establish how accurate ranging is elsewhere. Neither set of figures compares with the phone transmitters above. Unlike the Moto G, which labeled 16 ft as near, the S21 labeled it far. The spread within each run, and between positions at 1 m, supports the decision not to act on a single estimate.
 
 ### Follow-up
 
