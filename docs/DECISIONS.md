@@ -187,9 +187,9 @@ A Samsung Galaxy S21 (SM-G991U, Android 15) ran the same spike code on 2026-12-2
 | 3 ft (0.91 m) | 20 s | 16 | -93 to -76, median -77.5 | 3.21 m (3.11 to 4.27) | 16 far |
 | 16 ft (4.88 m) | 36 s | 12 | -95 to -89, median -92 | 9.61 m (8.46 to 12.07) | 12 far |
 
-The estimates were about 3.5 times the true distance at 3 ft and twice at 16 ft. The PC's real transmit power at 1 m was not measured, so the -59 dBm it advertised may account for part of the error. These figures do not compare with the phone transmitters above. The estimate did grow with distance here, unlike the near label the Moto G gave at 16 ft, which supports the decision not to act on a single estimate.
+The estimates were about 3.5 times the true distance at 3 ft and twice at 16 ft. The PC's real transmit power at 1 m was not measured, so the -59 dBm it advertised may account for part of the error. These figures do not compare with the phone transmitters above. Unlike the Moto G, which labeled 16 ft as near, the S21 labeled both distances far. This supports the decision not to act on a single estimate.
 
-An earlier run of 73 s at distances that were not measured also matched, 43 times.
+Two earlier runs at distances that were not measured also matched: 43 times in 72 s and once in 8 s.
 
 ### Follow-up
 
