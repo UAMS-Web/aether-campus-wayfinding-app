@@ -13,7 +13,7 @@ pinned_checkout() {
 }
 pinned_checkout UAMS-Web/aether-campus-wayfinding addon 691462d4682c9ed03e50e829c6193887cf6795b8
 pinned_checkout statamic/statamic site 578c6afabf4865a6168e729e66dd4617b4ffd2a2
-pinned_checkout UAMS-Web/aether-campus-wayfinding-app work a320f933fbc5fefa210550802849a16a06a05fbe
+pinned_checkout UAMS-Web/aether-campus-wayfinding-app work "${APP_REV:-a320f933fbc5fefa210550802849a16a06a05fbe}"
 (cd addon && composer install --prefer-dist --no-progress --no-interaction --no-scripts)
 ln -s ../addon/vendor site/vendor
 cp -R addon/tests/Fixtures/fieldsets/. site/resources/fieldsets/

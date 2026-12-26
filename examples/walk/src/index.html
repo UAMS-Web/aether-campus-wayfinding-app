@@ -37,6 +37,20 @@
 <div class="eyebrow" id="kind"></div>
 <h1 id="title" tabindex="-1"></h1>
 <p id="stats"></p>
+<div class="map">
+<svg id="map" role="img" aria-label="Campus map"></svg>
+<div class="map-tools" role="group" aria-label="Map controls">
+<button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+<button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+<button type="button" id="pan-left" aria-label="Move map left">←</button>
+<button type="button" id="pan-up" aria-label="Move map up">↑</button>
+<button type="button" id="pan-down" aria-label="Move map down">↓</button>
+<button type="button" id="pan-right" aria-label="Move map right">→</button>
+<button type="button" id="fit-route">Full route</button>
+<button type="button" id="fit-step" hidden>This step</button>
+</div>
+<p class="key">A start · B destination · dashed section or ring: current step · barred path: stairs · dotted path: ramp</p>
+</div>
 <div id="overview">
 <div id="warnings"></div>
 <div id="ends"></div>
