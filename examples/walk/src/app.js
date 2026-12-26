@@ -1,6 +1,6 @@
 import {createEngine, createServerEngine, directions} from './engine.js'
 import {campus, sampleRequest} from './campus.js'
-import {createMap} from './map.js'
+import {createMap, closures} from './map.js'
 import campusMap from './campus-map.js'
 
 const base = document.querySelector('meta[name="campus-api"]')?.content
@@ -112,6 +112,7 @@ el('form').onsubmit = async event => {
       add('#ends','strong',[end.title,end.entrance].filter(Boolean).join(' · '))
       if (end.arrival) add('#ends','p',end.arrival)
     }
+    el('#key-closed').hidden = !closures(route).length
     el('#plan').hidden = true
     el('#trip').hidden = false
     overview()
