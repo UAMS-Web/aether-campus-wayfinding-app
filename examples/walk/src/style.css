@@ -48,7 +48,8 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
 .find{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
 .find>*{flex:1 1 130px;min-width:0}
 .find select{border:1px solid #aac7be;border-radius:8px;padding:9px 6px;font:16px system-ui}
-.found{margin:0;font-size:14px;color:#47645c}
+.about{margin:0 0 0 4px;font-size:14px;color:#36685a}
+.found{margin:0 0 0 4px;font-size:14px;color:#47645c}
 input[type=search]{width:100%;padding:9px;font:16px system-ui;border:1px solid #aac7be;border-radius:8px}
 #reload{margin-top:12px;background:#d7ebe1;color:#124c41;justify-content:center;min-height:44px;padding:8px}
 [hidden]{display:none!important}

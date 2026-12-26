@@ -14,15 +14,19 @@ const map = createMap(el('#map'), campusMap)
 put('#campus', document.querySelector('meta[name="campus-name"]')?.content || campus.name)
 const reload = el('#reload')
 let directory = []
+const detail = place => place ? [placeCategory(place)?.title,place.floor].filter(Boolean).join(' · ') : ''
+// A long name can hide the rest of the chosen entry, so its category and floor are written under it too.
+const describe = select => put('#about-'+select.id,detail(directory.find(p=>p.id===select.value)))
 const picked = new Map()   // the last place each list had selected, kept while a search matches nothing
 function populate(select) {
   const search = el('#search-'+select.id).value, category = el('#category-'+select.id).value
   if (select.value) picked.set(select,select.value)
   const found = searchPlaces(directory,{search,category})
   select.replaceChildren(...found.map(p =>
-    new Option([p.title,placeCategory(p)?.title,p.floor].filter(Boolean).join(' · '),p.id)))
+    new Option([p.title,detail(p)].filter(Boolean).join(' · '),p.id)))
   if (!found.length) select.add(new Option('No matches',''))
   if (found.some(p=>p.id===picked.get(select))) select.value = picked.get(select)
+  describe(select)
   return found.length
 }
 for (const select of [from,to]) {
@@ -33,6 +37,7 @@ for (const select of [from,to]) {
   }
   el('#search-'+select.id).oninput = filter
   el('#category-'+select.id).onchange = filter
+  select.onchange = () => describe(select)
 }
 function showPlaces(places) {
   directory = places
@@ -45,6 +50,7 @@ function showPlaces(places) {
     populate(select)
   }
   if (from.value === to.value) to.selectedIndex = 1
+  describe(to)
 }
 async function refresh() {
   reset()
@@ -90,6 +96,7 @@ el('#swap').onclick = () => {
   showPlaces(directory)
   from.value = destination
   to.value = old
+  for (const select of [from,to]) describe(select)
   reset()
 }
 el('#edit').onclick = () => { reset(); from.focus() }

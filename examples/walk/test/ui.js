@@ -247,6 +247,8 @@ test('places are searched by name, category and floor the same way offline and f
       await p.fill('#search-from',search)
       assert.deepEqual(await state(), [options,found], search)
     }
+    assert.equal(await p.textContent('#about-from'), '')
+    assert.equal(await p.textContent('#about-to'), 'Study spaces · Level 1')
     // Nothing is chosen while nothing matches, and the last choice comes back.
     await p.tap('#find')
     assert.match(await p.innerText('#error'),/Choose a start/)
@@ -265,6 +267,10 @@ test('places are searched by name, category and floor the same way offline and f
     await p.fill('#search-to','zzz')
     await p.tap('#swap')
     assert.deepEqual([await p.inputValue('#from'), await p.inputValue('#to')], ['library','gate'])
+    assert.deepEqual([await p.textContent('#about-from'), await p.textContent('#about-to')], ['Study spaces · Level 1','Outdoors'])
+    await p.selectOption('#from','terrace')
+    assert.equal(await p.textContent('#about-from'),'Outdoors')
+    await p.selectOption('#from','library')
     assert.deepEqual([await p.inputValue('#search-to'), await p.textContent('#found-to')], ['',''])
     await p.tap('#find')
     await p.waitForSelector('#start')

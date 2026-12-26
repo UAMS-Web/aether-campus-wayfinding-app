@@ -29,7 +29,8 @@ test('every word must be found, in any of the three, and the whole phrase counts
   const floors = [place('x', 'Desk 1', null, 'Level 3'), place('y', 'Desk', null, 'Level 1')]
   assert.deepEqual(searchPlaces(floors, {search:'level 1'}).map(p => p.id), ['y', 'x'])
   const titles = [place('x', 'Hall of the Garden'), place('y', 'Garden Hall')]
-  assert.deepEqual(searchPlaces(titles, {search:'garden hall'}).map(p => p.id), ['y', 'x'])
+  for (const search of ['garden hall', 'garden   hall'])
+    assert.deepEqual(searchPlaces(titles, {search}).map(p => p.id), ['y', 'x'])
 })
 
 test('case, accents, apostrophes and spacing are ignored either way', () => {
