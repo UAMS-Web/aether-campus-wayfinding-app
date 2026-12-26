@@ -50,6 +50,20 @@ export function closures(route) {
   })
 }
 
+// How far along the segment from a to b, as fractions, the view holds it. Null when it does not.
+function within([x, y], b, view) {
+  const dx = b[0] - x, dy = b[1] - y
+  let low = 0, high = 1
+  for (const [from, by, least, most] of [[x, dx, view.x, view.x + view.w], [y, dy, view.y, view.y + view.h]]) {
+    if (by) {
+      const [enter, leave] = [(least - from) / by, (most - from) / by].sort((p, q) => p - q)
+      low = Math.max(low, enter)
+      high = Math.min(high, leave)
+    } else if (from < least || from > most) return null
+  }
+  return low <= high ? [low, high] : null
+}
+
 /**
  * Points spaced evenly along a line, only those inside the view, so a line far
  * longer than the view costs no more than the part of it on screen.
@@ -59,15 +73,9 @@ export function spaced(line, every, view) {
   let start = 0
   for (const [i, [x, y]] of line.slice(0, -1).entries()) {
     const dx = line[i + 1][0] - x, dy = line[i + 1][1] - y, length = Math.hypot(dx, dy)
-    let low = 0, high = 1
-    for (const [from, by, least, most] of [[x, dx, view.x, view.x + view.w], [y, dy, view.y, view.y + view.h]]) {
-      if (by) {
-        const [enter, leave] = [(least - from) / by, (most - from) / by].sort((a, b) => a - b)
-        low = Math.max(low, enter)
-        high = Math.min(high, leave)
-      } else if (from < least || from > most) high = -1
-    }
-    if (length && low <= high) {
+    const seen = length ? within([x, y], line[i + 1], view) : null
+    if (seen) {
+      const [low, high] = seen
       // The first point is half a space in, and the spacing carries on around each bend.
       for (let n = Math.ceil((start + low * length) / every - 0.5); (n + 0.5) * every < start + high * length; n++) {
         const t = ((n + 0.5) * every - start) / length
@@ -192,6 +200,20 @@ function halfway(lines) {
   return line[0]
 }
 
+// Where a closure's icon goes: its middle, or the middle of its longest segment in view when that is off screen.
+function anchor({lines, at}, view) {
+  const holds = ([x, y]) => x >= view.x && x <= view.x + view.w && y >= view.y && y <= view.y + view.h
+  if (holds(at)) return at
+  let best = at, most = -1
+  for (const line of lines) for (const [i, a] of line.slice(0, -1).entries()) {
+    const b = line[i + 1], seen = within(a, b, view)
+    if (!seen) continue
+    const length = (seen[1] - seen[0]) * Math.hypot(b[0] - a[0], b[1] - a[1]), t = (seen[0] + seen[1]) / 2
+    if (length > most) [best, most] = [[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], length]
+  }
+  return best
+}
+
 // Whether two segments cross each other, which no distance from their ends shows.
 function cross(a, b, c, d) {
   const side = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]))
@@ -292,6 +314,11 @@ export function createMap(svg, campus) {
       stroke(way.line, 'map-way', 9)
       mark(way, '', 9)
     }
+    // Under the route, which a closed path can meet, cross, or share a line with on another floor.
+    for (const {lines} of closed) for (const line of lines) node('polyline', {
+      class: 'map-closed', points: line.map(p => p.join(',')).join(' '), fill: 'none', 'stroke-width': 11 * px,
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+    })
 
     if (route) {
       const line = route.geometry.coordinates
@@ -318,15 +345,22 @@ export function createMap(svg, campus) {
 
     // A closure comes with the route, so it is drawn even where the campus is not. Crosses, an icon and
     // a word mark it, so it is told apart from stairs and ramps without color.
-    for (const {lines, at: [x, y]} of closed) {
+    const walking = route ? route.geometry.coordinates.map(project) : []
+    // Room for the icon and the word at the edges of the screen.
+    const room = {x: view.x + 12 * px, y: view.y + 12 * px, w: view.w - 68 * px, h: view.h - 24 * px}
+    const signs = closed.map(closure => {
+      const [x, y] = anchor(closure, room)
+      // Beside a route end, whose own marker would cover it.
+      const end = [walking[0], walking.at(-1)].find(p => p && Math.hypot(p[0] - x, p[1] - y) < 20 * px)
+      return end ? [end[0] + 22 * px, end[1]] : [x, y]
+    })
+    for (const [i, {lines}] of closed.entries()) {
+      const [x, y] = signs[i]
       for (const line of lines) {
-        node('polyline', {
-          class: 'map-closed', points: line.map(p => p.join(',')).join(' '), fill: 'none', 'stroke-width': 11 * px,
-          'stroke-linecap': 'round', 'stroke-linejoin': 'round'
-        })
         const arm = 4 * px
-        // None behind the icon and the word, which would be hard to read over them.
-        const clear = ([cx, cy]) => cx < x - 13 * px || cx > x + 56 * px || Math.abs(cy - y) > 11 * px
+        // None behind the icon and the word, which would be hard to read over them, nor on the way being walked.
+        const clear = ([cx, cy]) => (cx < x - 13 * px || cx > x + 56 * px || Math.abs(cy - y) > 11 * px) &&
+          gap([cx, cy], walking) > 5 * px
         const crosses = spaced(line, 15 * px, view).filter(clear).map(([cx, cy]) =>
           `M${cx - arm} ${cy - arm}L${cx + arm} ${cy + arm}M${cx - arm} ${cy + arm}L${cx + arm} ${cy - arm}`).join('')
         if (crosses) node('path', {class: 'map-closed-crosses', d: crosses, fill: 'none', 'stroke-width': 2 * px})
@@ -339,7 +373,7 @@ export function createMap(svg, campus) {
     for (const way of local.ways) if (way.label) label(middle(way.line), way.label, 'map-label map-way-label', way.below ? 17 : -8, way.dx ?? 0)
     for (const place of local.places) if (place.label) label(place.at, place.label, 'map-label', place.dy ?? -11, place.dx ?? 0)
     // Beside the icon, clear of a path's own name above or below it.
-    for (const {at: [x, y]} of closed) node('text', {
+    for (const [x, y] of signs) node('text', {
       class: 'map-label map-closed-label', x: x + 13 * px, y: y + 4 * px, 'font-size': 11 * px, 'stroke-width': 3 * px, 'text-anchor': 'start'
     }, 'Closed')
 

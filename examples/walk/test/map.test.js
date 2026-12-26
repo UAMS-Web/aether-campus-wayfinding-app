@@ -181,6 +181,45 @@ test('a closure is drawn on a route away from the bundled campus', () => {
   assert.deepEqual(counts(svg), [1,1,1,1,1])
 })
 
+const crosses = svg => svg.named('map-closed-crosses').flatMap(n => [...n.attributes.d.matchAll(/M(\S+) (\S+?)L(\S+) (\S+?)M/g)]
+  .map(([, a, b, c, d]) => [(Number(a) + Number(c)) / 2, (Number(b) + Number(d)) / 2]))
+const closedLine = (...coordinates) => ({name:'Path', geometry:{type:'LineString', coordinates}})
+
+test('a closed path never covers the route or puts crosses on it', () => {
+  const svg = drawing(), map = createMap(svg, campusMap)
+  // The closed line shares the ramp the route walks, as on another floor, and goes on past it.
+  map.show(closedWalk([closedLine(at(80,60), at(180,60), at(180,-60))]))
+  const order = name => svg.nodes.findIndex(n => n.attributes.class === name)
+  assert(order('map-closed') >= 0 && order('map-closed') < order('map-casing') && order('map-casing') < order('map-route'))
+  const ramp = projection(campusMap.origin)(at(80,60))[1], px = svg.width() / svg.clientWidth
+  assert(crosses(svg).length > 2 && crosses(svg).every(([, y]) => y - ramp > 5 * px))
+})
+
+test('the closed sign stays on screen, keeps its size and is clear of the route ends', () => {
+  const svg = drawing(), map = createMap(svg, campusMap)
+  const sign = () => svg.named('map-closed-icon')[0].attributes, px = () => svg.width() / svg.clientWidth
+  const inView = () => {
+    const [x, y, w, h] = svg.attributes.viewBox.split(' ').map(Number), {cx, cy} = sign()
+    return cx > x && cx + 50 * px() < x + w && cy > y && cy < y + h
+  }
+  map.show(closedWalk([closedLine(at(80,0), at(180,0), at(900,0))]))
+  assert(inView(), 'its middle is off screen')
+  assert(near(sign().r / px(), 9))
+  map.zoom(3)
+  assert(near(sign().r / px(), 9), 'after zooming')
+  for (const end of [at(0,0), at(180,60)]) {
+    map.show(closedWalk([{name:'Lift', geometry:{type:'Point', coordinates:end}}]))
+    const [x, y] = projection(campusMap.origin)(end)
+    assert(Math.hypot(sign().cx - x, sign().cy - y) > 18 * px(), 'clear of the marker')
+  }
+})
+
+test('a very long closure draws only the crosses on screen', () => {
+  const svg = drawing(), map = createMap(svg, campusMap)
+  map.show(closedWalk([closedLine([-170,10], [170,10])]))
+  assert(crosses(svg).length > 5 && crosses(svg).length < 100, String(crosses(svg).length))
+})
+
 test('a route with no closures draws and reads as before, and an unreadable one is left out', () => {
   const svg = drawing(), map = createMap(svg, campusMap)
   const shown = route => { map.show(route); return JSON.stringify([svg.nodes, svg.attributes]) }
