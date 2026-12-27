@@ -1,0 +1,85 @@
+name: CI
+
+# The `CI` job at the end needs every other job, so it is the one check to read or to require.
+# A job added here is added to its `needs:` too.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Synced files, emoji and em dashes. The chain's JavaScript jobs install at the repository root,
+  # and the npm project here is in examples/walk, so the tests are the two jobs below.
+  checks:
+    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@f3297abb1ce229ec77feb315c2c70fee135fda77 # v0.39.6
+    with:
+      php-checks: false
+      pest: false
+      mutate: false
+      changed-tests: false
+
+  # The package install test is one of these. Each system matters to it: Windows checks files out with
+  # other line endings, and npm runs through a different shell.
+  unit:
+    name: Unit and package tests (${{ matrix.os }}${{ matrix.npm && format(', npm {0}', matrix.npm) }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        npm: ['']
+        include:
+          # npm 12 refuses to install from an address unless the project allows it.
+          - os: ubuntu-latest
+            npm: 12.2.3
+    defaults:
+      run:
+        working-directory: examples/walk
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - if: matrix.npm != ''
+        run: npm install --global npm@${{ matrix.npm }}
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+
+  ui:
+    name: UI tests in Chrome
+    runs-on: ubuntu-latest   # Google Chrome is on this runner
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: examples/walk
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run test:ui
+
+  ci:
+    name: CI
+    needs: [checks, unit, ui]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every needed job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Needed job results: $RESULTS"
+          [ "$RESULTS" = "success success success" ]

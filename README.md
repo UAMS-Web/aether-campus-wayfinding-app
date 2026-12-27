@@ -3,6 +3,10 @@ Generic campus wayfinding app engine: a thin client for the aether-campus-wayfin
 
 Try [Aether Walk](examples/walk/README.md) or see the [shared engine](packages/engine/README.md), which other apps [install from a release](packages/engine/README.md#install).
 
+## Checks
+
+Every pull request and push to `main` runs the unit, package and UI tests from `examples/walk`, plus the shared checks on prose and synced files. The check named `CI` passes only when all of them do.
+
 ## Release the engine
 
 The engine's version and the repository's tag are the same number, and each release has the packed engine attached.
