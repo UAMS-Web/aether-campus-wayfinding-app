@@ -178,8 +178,8 @@ paths:
           in: query
           required: false
           description: >-
-            `1`, `true`, `on` and `yes` ask for a route without steps, in any
-            case. Any other value, or none, does not.
+            `1`, `true`, `on` and `yes`, in upper or lower case, ask for a
+            route without steps. Any other value, or none, does not.
           schema:
             type: string
             examples:
@@ -316,8 +316,9 @@ components:
           type: boolean
           description: >-
             Whether the route was planned without steps. An end may still not
-            be step-free. `notes` says so for a building, and for no other
-            place.
+            be step-free. `notes` says so for a building and for an
+            entrance a route goes in by, but not for another place reached
+            outdoors.
         distance:
           type: integer
           minimum: 0

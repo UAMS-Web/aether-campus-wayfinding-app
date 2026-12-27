@@ -86,7 +86,7 @@ GET /!/aether-campus-wayfinding/route?from=<id>&to=<id>&step_free=1
 | --- | --- | --- |
 | `from` | yes | The id of the start place. A string; surrounding space is trimmed. |
 | `to` | yes | The id of the destination place. Same rules. |
-| `step_free` | no | `1`, `true`, `on` and `yes` ask for a route without steps, in any case. Any other value, or none, does not. |
+| `step_free` | no | `1`, `true`, `on` and `yes`, in upper or lower case, ask for a route without steps. Any other value, or none, does not. |
 | `site` | no | See [the site of a request](#the-site-of-a-request). |
 
 `from` and `to` name places by `id`, never by coordinates. Send ids from the places endpoint: a building that another package supplies is also found by that package's own identifier, and the answer then carries the listed `id`, not the one sent. The shared engine refuses such an answer.
@@ -139,7 +139,7 @@ The line can hold one position, which GeoJSON does not allow, when the two place
 
 A step-free route follows no walkway marked as having steps and takes no stairs or escalator. On its way indoors it goes through no entrance recorded as not step-free. A building is reached at its step-free entrance when one is recorded with a point. When none is, the route uses the main entrance or the building's own point and says so in `notes` ([`RoutePlanner`][planner]).
 
-That note is written only for a building. At any other place, such as a point of interest inside one, nothing in the answer tells whether the end is step-free: a place with no point of its own is reached at its building's main entrance, without a note, and `summary` can still end in "step-free". So a client does not call an end step-free because `step_free` is true and `notes` is empty.
+That note is written only for a building. On a route that goes indoors, another note names each entrance on the way that is not recorded as step-free. At any other place reached outdoors, nothing in the answer tells whether the end is step-free: a place with no point of its own is reached at its building's main entrance, without a note, and `summary` can still end in "step-free". So a client does not call an end step-free because `step_free` is true and `notes` is empty.
 
 **After `v0.4.0`** ([open pull request #154](https://github.com/UAMS-Web/aether-campus-wayfinding/pull/154), not merged): such a place is reached like its building, with the note, and another note says when the way between an end and the walkways may have steps.
 
@@ -195,7 +195,7 @@ Nothing here is specific to one organization. Each one supplies:
 | The site's address, and the action prefix if changed | The app's configuration |
 | Its places: names, ids, points and building entrances | The `points_of_interest` collection of `aether-campus` ([`PlaceDirectory`][directory]) |
 | Its codes and beacons, if it has any | The `campus_anchors` and `campus_beacons` collections; `anchors.url` is the path before a printed code |
-| Its floor plans, if routes go indoors. Without them no place has a floor | The `floor_plans` collection; `floor_plans.url` is the path of the pages |
+| Its floor plans. Without them no route goes indoors | The `floor_plans` collection; `floor_plans.url` is the path of the pages |
 | Its walkways, a GeoJSON file | `routing.paths` |
 | How far a place may be from a walkway (default 75 m) | `routing.snap_distance` |
 | Walking speed (default 1.2 m/s) | `routing.walking_speed` |
