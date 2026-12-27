@@ -1,7 +1,7 @@
 name: CI
 
 # The `CI` job at the end needs every other job, so it is the one check to read or to require.
-# A job added here is added to its `needs:` too.
+# A job added here is added to its `needs:` too; nothing checks that.
 
 on:
   pull_request:
@@ -28,7 +28,8 @@ jobs:
       changed-tests: false
 
   # The package install test is one of these. Each system matters to it: Windows checks files out with
-  # other line endings, and npm runs through a different shell.
+  # other line endings, and npm runs through a different shell. macOS runs after a merge and by hand, not on
+  # a pull request, where the wait for one of the organization's few macOS runners was 9 minutes.
   unit:
     name: Unit and package tests (${{ matrix.os }}${{ matrix.npm && format(', npm {0}', matrix.npm) }})
     runs-on: ${{ matrix.os }}
@@ -36,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest","windows-latest","macos-latest"]') }}
         npm: ['']
         include:
           # npm 12 refuses to install from an address unless the project allows it.

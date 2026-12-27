@@ -5,7 +5,7 @@ Try [Aether Walk](examples/walk/README.md) or see the [shared engine](packages/e
 
 ## Checks
 
-Every pull request and push to `main` runs the unit, package and UI tests from `examples/walk`, plus the shared checks on prose and synced files. The check named `CI` passes only when all of them do.
+Every pull request and push to `main` runs the unit, package and UI tests from `examples/walk`, plus the shared checks on prose and synced files. The check named `CI` passes only when all of them do. macOS is tested after a merge, not on a pull request, so read the run on `main` too, above all before a release.
 
 ## Release the engine
 
