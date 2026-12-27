@@ -1,15 +1,15 @@
 // Transport is injected so route planning and campus data stay outside the engine.
 
 /**
- * A position as [longitude, latitude], as in GeoJSON.
- * @typedef {[number, number]} Position
+ * A position as [longitude, latitude], as in GeoJSON, which also allows an elevation.
+ * @typedef {[longitude: number, latitude: number, ...elevation: number[]]} Position
  */
 /**
  * One end of a route.
  * @typedef {{id: string, title: string, lat: number, lng: number, entrance: string | null, arrival: string | null}} RouteEnd
  */
 /**
- * One step. `coordinate` is the index in the route's line where it begins.
+ * One step. `coordinate` is the index in the route's line where it begins. It is as received, not checked.
  * @typedef {{instruction: string, meters: number, coordinate?: number}} RouteStep
  */
 /**
@@ -142,7 +142,7 @@ export function directions(route) {
 
 /**
  * A place's category as {slug, title}, or null. One with only a slug or only a title uses it for both.
- * @param {Pick<Place, 'category'>} place
+ * @param {Partial<Place>} place
  * @returns {Category | null}
  */
 export function placeCategory(place) {
@@ -153,7 +153,7 @@ export function placeCategory(place) {
 
 /**
  * The categories the places are in, each once, by title.
- * @param {Pick<Place, 'category'>[]} places
+ * @param {Partial<Place>[]} places
  * @returns {Category[]}
  */
 export function placeCategories(places) {
@@ -302,5 +302,3 @@ export function createServerEngine({base, request = fetch, timeout = 10000}) {
     }
   }
 }
-
-export const planted = directions({steps: 5})

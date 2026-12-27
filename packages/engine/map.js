@@ -7,19 +7,19 @@
  * A point in drawing units.
  * @typedef {[number, number]} Point
  */
-/** @typedef {(position: Position) => Point} Projection */
+/** @typedef {(position: number[]) => Point} Projection */
 /** @typedef {{x: number, y: number, w: number, h: number}} View */
 /** @typedef {{width: number, height: number}} Size */
 /** @typedef {{name: string | null, lines: Position[][], point: Position | null}} Closure */
 /**
- * A label's `dx` and `dy` move it, in screen pixels. `below` puts a path's name under it.
+ * Positions are [longitude, latitude]. A label's `dx` and `dy` move it, in screen pixels. `below` puts a path's name under it.
  * @typedef {object} Campus
- * @property {Position} origin
- * @property {{label?: string, kind: string, ring: Position[]}[]} areas
+ * @property {number[]} origin
+ * @property {{label?: string, kind: string, ring: number[][]}[]} areas
  * @property {Way[]} ways
- * @property {{label?: string, kind: string, at: Position, dx?: number, dy?: number}[]} places
+ * @property {{label?: string, kind: string, at: number[], dx?: number, dy?: number}[]} places
  */
-/** @typedef {{label?: string, kind: string, line: Position[], below?: boolean, dx?: number}} Way */
+/** @typedef {{label?: string, kind: string, line: number[][], below?: boolean, dx?: number}} Way */
 /** @typedef {[left: number, right: number, top: number, bottom: number]} Box */
 /** @typedef {{anchor: string, x: number, y: number, box: Box}} Word */
 
@@ -31,7 +31,7 @@ const NEAR = 200      // how close a route must come to a campus feature to be o
 
 /**
  * Turn positions into meters east and south of an origin.
- * @param {Position} origin
+ * @param {number[]} origin
  * @returns {Projection}
  */
 export function projection([lng0, lat0]) {
@@ -191,12 +191,12 @@ const PARALLEL = Math.cos(10 * Math.PI / 180)
  * `within` meters, or than half of a shorter line or way, is only a touch. `project` turns positions into
  * meters.
  * @param {Position[]} line
- * @param {Position[]} way
+ * @param {number[][]} way
  * @param {number} [within]
  * @param {Projection} [project]
  * @returns {Position[][]}
  */
-export function walked(line, way, within = 1, project = point => point) {
+export function walked(line, way, within = 1, project = point => /** @type {Point} */ (point)) {
   const route = line.map(project), side = way.map(project)
   /** @param {Point[]} points */
   const segments = points => points.slice(1).flatMap((to, i) => {
@@ -252,8 +252,11 @@ export function walked(line, way, within = 1, project = point => point) {
     const t = Math.max(0, Math.min(1, (s - a.start) / a.length))
     if (t < 1e-6) return line[a.i]
     if (t > 1 - 1e-6) return line[a.i + 1]
-    const [x, y] = line[a.i], [toX, toY] = line[a.i + 1]
-    return [x + (toX - x) * t, y + (toY - y) * t]
+    /** @type {number[]} */
+    const from = line[a.i]
+    /** @type {number[]} */
+    const to = line[a.i + 1]
+    return /** @type {Position} */ (from.map((value, axis) => value + (to[axis] - value) * t))
   }
   return runs.filter(([from, to]) => to - from > least + 1e-6).map(([from, to]) => [
     position(from),
@@ -457,7 +460,7 @@ export function createMap(svg, campus) {
   function node(name, attributes, text) {
     const element = document.createElementNS(SVG, name), classes = attributes.class.split(' ')
     for (const [name, colors] of COLORS) if (classes.includes(name)) attributes = {...attributes, ...colors}
-    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value))
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, /** @type {string} */ (value))
     if (text !== undefined) element.textContent = text
     svg.append(element)
     return element
@@ -480,14 +483,14 @@ export function createMap(svg, campus) {
     const local = onCampus() ? campus : {areas: [], ways: [], places: []}
     svg.setAttribute('viewBox', [view.x, view.y, view.w, view.h].join(' '))
     svg.replaceChildren()
-    /** @type {(line: Position[]) => string} */
+    /** @type {(line: number[][]) => string} */
     const points = line => line.map(p => project(p).join(',')).join(' ')
-    /** @type {(line: Position[], cls: string, width: number, extra?: Record<string, string | number>) => SVGElement} */
+    /** @type {(line: number[][], cls: string, width: number, extra?: Record<string, string | number>) => SVGElement} */
     const stroke = (line, cls, width, extra = {}) => node('polyline', {
       class: cls, points: points(line), fill: 'none', 'stroke-width': width * px,
       'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...extra
     })
-    /** @type {(at: Position, text: string, cls: string, dy?: number, dx?: number) => void} */
+    /** @type {(at: number[], text: string, cls: string, dy?: number, dx?: number) => void} */
     const label = (at, text, cls, dy = 0, dx = 0) => {
       const [x, y] = project(at)
       node('text', {
@@ -495,7 +498,7 @@ export function createMap(svg, campus) {
         'stroke-width': 3 * px, 'text-anchor': 'middle'
       }, text)
     }
-    /** @type {(positions: Position[]) => Position} */
+    /** @type {(positions: number[][]) => Position} */
     const middle = positions => {
       const mean = (/** @type {0 | 1} */ i) => positions.reduce((sum, p) => sum + p[i], 0) / positions.length
       return [mean(0), mean(1)]
