@@ -65,13 +65,14 @@ const text = value => typeof value === 'string' && value.trim().length > 0
 
 /**
  * An address the server sent, made absolute, or null when it is not a web page's. A person taps it, so nothing else may pass.
+ * One without a host is relative to the site, not to the address that was asked.
  * @param {unknown} value
  * @param {URL} from The address that was asked.
  */
 function webPage(value, from) {
   if (!text(value)) return null
   try {
-    const url = new URL(value,from)
+    const url = new URL(value,new URL('/',from))
     return ['http:','https:'].includes(url.protocol) ? url.href : null
   } catch {
     return null
@@ -244,9 +245,10 @@ export function createServerEngine({base, request = fetch, timeout = 10000}) {
   if ((!loopback && root.protocol !== 'https:') || root.username || root.password || root.search || root.hash)
     throw new TypeError('Use an HTTPS action URL or local test server.')
   if (!root.pathname.endsWith('/')) root.pathname += '/'
-  /** @type {Map<string, number>} */
-  const blockedUntil = new Map()
-  const tooMany = () => new RouteError('rate_limited','Too many requests. Please wait before trying again.')
+  /** @type {Map<string, {until: number, directoryUrl: string | null}>} */
+  const blocked = new Map()
+  /** @param {string | null} [directoryUrl] */
+  const tooMany = directoryUrl => new RouteError('rate_limited','Too many requests. Please wait before trying again.',directoryUrl)
 
   /**
    * @param {URL} url
@@ -254,8 +256,9 @@ export function createServerEngine({base, request = fetch, timeout = 10000}) {
    */
   async function load(url, {signal} = {}) {
     const key = url.pathname
-    if ((blockedUntil.get(key) ?? 0) > Date.now())
-      throw tooMany()
+    const block = blocked.get(key)
+    if (block && block.until > Date.now())
+      throw tooMany(block.directoryUrl)
     const controller = new AbortController()
     const stop = () => controller.abort()
     if (signal?.aborted) throw signal.reason
@@ -269,11 +272,14 @@ export function createServerEngine({base, request = fetch, timeout = 10000}) {
       if (response.status === 429) {
         limited = true
         const seconds = Number(response.headers.get('Retry-After'))
-        blockedUntil.set(key, Date.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds : 60)*1000)
+        blocked.set(key, {until:Date.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds : 60)*1000, directoryUrl:null})
       }
       const body = await response.json()
-      if (body?.version === 1 && body.status === 'failed' && text(body.reason) && text(body.message))
-        throw new RouteError(body.reason,body.message,webPage(body.directory_url,url))
+      if (body?.version === 1 && body.status === 'failed' && text(body.reason) && text(body.message)) {
+        const directoryUrl = webPage(body.directory_url,url), block = blocked.get(key)
+        if (limited && block) block.directoryUrl = directoryUrl   // Shown again when asked too soon.
+        throw new RouteError(body.reason,body.message,directoryUrl)
+      }
       if (limited) throw Error()   // A proxy can send a 429 of its own, in any form.
       if (body?.version !== 1)
         throw new RouteError('version','This server uses an unsupported format. Check the campus settings.')

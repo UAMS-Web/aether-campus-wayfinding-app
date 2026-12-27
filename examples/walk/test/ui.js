@@ -342,12 +342,13 @@ test('a scanned code sets the start the same way offline and from a server', asy
     p.setDefaultTimeout(3000)
     const asked = []
     p.on('request',r => asked.push(r.url()))
-    let listed = true
+    let listed = true, failure
     if (site !== local) await p.route('**/*',route => {
       const {pathname} = new URL(route.request().url())
       return route.fulfill({path:'www'+(pathname === '/' ? '/index.html' : pathname)})
     })
-    else await p.route('**/anchors',route => listed ? route.continue() : route.abort())
+    else await p.route('**/anchors',route =>
+      failure ? route.fulfill({status:503,json:failure}) : listed ? route.continue() : route.abort())
     // A browser has no scanner, so the button is not offered.
     await p.goto(site)
     await p.waitForSelector('#find:enabled')
@@ -397,6 +398,10 @@ test('a scanned code sets the start the same way offline and from a server', asy
       listed = false
       assert.match(await scan(campus+'/campus/at/gate2345'),/Cannot reach/)
       assert.equal(await start(),'library')
+      failure = {version:1,status:'failed',reason:'unavailable',message:'Codes are off.',directory_url:'/campus/directory'}
+      assert.match(await scan(campus+'/campus/at/gate2345'),/^Codes are off\.Open the campus directory$/)
+      assert.equal(await p.locator('#scanned a').evaluate(a => a.href),local+'/campus/directory')
+      failure = null
       listed = true
     }
     // The start can still be changed, which clears the message, and the walk still works.

@@ -153,6 +153,7 @@ el('#scan').onclick = async () => {
     if (error.code === 'OS-PLUG-BARC-0007')
       return scanned('The camera is not available to this app. Allow it in your phone’s settings, or choose your start from the list.',true)
     scanned(error.code ? 'The code could not be scanned. Try again, or choose your start from the list.' : error.message,true)
+    linkDirectory('#scanned',error)
   } finally {
     scan = null
   }
@@ -174,9 +175,12 @@ function add(parent, tag, value) {
   el(parent).append(node)
   return node
 }
-function showError({message, directoryUrl}) {
-  put('#error',message)
-  if (directoryUrl) Object.assign(add('#error','a','Open the campus directory'),{href:directoryUrl,target:'_blank',rel:'noopener'})
+function linkDirectory(parent, {directoryUrl}) {
+  if (directoryUrl) Object.assign(add(parent,'a','Open the campus directory'),{href:directoryUrl,target:'_blank',rel:'noopener'})
+}
+function showError(error) {
+  put('#error',error.message)
+  linkDirectory('#error',error)
   el('#error').hidden = false
 }
 el('form').onsubmit = async event => {
