@@ -18,4 +18,4 @@ The engine's version and the repository's tag are the same number, and each rele
    ```
 
 4. Publish a GitHub release for the tag with the packed `aether-wayfinding-<version>.tgz` attached.
-5. In an empty folder, run the README's install command and check that it installs that version.
+5. In an empty folder, follow the engine README's install steps and check that it installs that version.

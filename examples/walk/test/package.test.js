@@ -35,7 +35,7 @@ test('the packed engine installs from an address into an empty project and plans
   const {version} = JSON.parse(await read('package.json'))
   const name = 'aether-wayfinding-'+version+'.tgz'
   const {stdout} = await run('npm pack --json --pack-destination "'+folder+'"',{cwd:engine})
-  const [packed] = JSON.parse(stdout)
+  const [packed] = Object.values(JSON.parse(stdout))   // a list, or from npm 12 an object by package name
   assert.equal(packed.filename.replace(/^@aether\//,'aether-'),name)
   assert.deepEqual(packed.files.map(file => file.path).sort(),['LICENSE','README.md','index.js','map.js','package.json'])
 
@@ -47,7 +47,8 @@ test('the packed engine installs from an address into an empty project and plans
   const address = 'http://127.0.0.1:'+server.address().port+'/v'+version+'/'+name
   const project = await mkdtemp(join(folder,'project-'))
   await writeFile(join(project,'package.json'),'{"private":true,"type":"module"}')
-  await run('npm install --no-audit --no-fund --no-update-notifier --cache "'+join(folder,'cache')+'" '+address,{cwd:project})
+  await writeFile(join(project,'.npmrc'),/```ini\n([^`]+)```/.exec(await read('README.md'))[1])   // as the README says
+  await run('npm install --no-audit --no-fund --no-update-notifier --cache "'+join(folder,'cache')+'" '+address,{cwd:project,env:{...process.env,npm_config_allow_remote:undefined}})
   const lock = JSON.parse(await readFile(join(project,'package-lock.json'),'utf8')).packages
   assert.deepEqual(Object.keys(lock),['','node_modules/@aether/wayfinding'])
   const installed = lock['node_modules/@aether/wayfinding']
