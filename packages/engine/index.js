@@ -302,3 +302,5 @@ export function createServerEngine({base, request = fetch, timeout = 10000}) {
     }
   }
 }
+
+export const planted = directions({steps: 5})

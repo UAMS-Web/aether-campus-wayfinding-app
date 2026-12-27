@@ -16,3 +16,5 @@ if (base) {
   await writeFile('www/index.html',html.replace("connect-src 'none'",()=> 'connect-src '+url.origin)
     .replace('</head>',()=>meta+'</head>'))
 }
+
+const unused = 1
