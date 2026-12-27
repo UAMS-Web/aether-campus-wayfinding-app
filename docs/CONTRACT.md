@@ -26,7 +26,7 @@ Other parameters are ignored.
 
 `from` and `to` are entry ids of places the add-on's directory lists: published entries of the current site in the `facilities` collection ([`PlaceDirectory` 112-124 and 151-165][directory]). A latitude and longitude cannot be routed from or to.
 
-The [places endpoint](https://github.com/UAMS-Web/aether-campus-wayfinding/blob/2a4633b8e0e6ecfb9495d7e68d78436df7ea93d3/src/Http/Controllers/PlacesController.php) now serves the directory. GET `/!/aether-campus-wayfinding/places` returns `version`, `status` and an ordered `places` array. Use each place’s `title` for display and `id` for routing. Each entry also includes `kind`, nullable `category`, `floor`, `lat` and `lng`. A listed place can still fail to route.
+The [places endpoint](https://github.com/UAMS-Web/aether-campus-wayfinding/blob/2a4633b8e0e6ecfb9495d7e68d78436df7ea93d3/src/Http/Controllers/PlacesController.php) now serves the directory. GET `/!/aether-campus-wayfinding/places` returns `version`, `status` and an ordered `places` array. Use each place’s `title` for display and `id` for routing. Each entry also includes `kind`, nullable `category`, `floor`, `lat` and `lng`. After v0.4.0 it also includes [`keywords`](https://github.com/UAMS-Web/aether-campus-wayfinding/blob/aa9aa78ef1f31a137bc61380f2fbecf8c5702db2/src/Http/Controllers/PlacesController.php#L47-L65), a list of the other names people search for, empty when there are none; `version` stays `1`. A listed place can still fail to route.
 
 On a multisite host, which site's places this URL finds is not established ([#44](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/44)).
 

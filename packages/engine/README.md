@@ -84,7 +84,7 @@ placeCategories(places)                                   // [{slug, title}], fo
 searchPlaces(places, {search: 'level 2', category: 'food'})
 ```
 
-`searchPlaces` keeps the places whose title, category and floor together hold every word, ignoring case and accents, with title matches first. Both options may be left out. A place with no category or floor is found by its title. `placeCategory(place)` gives one place's category, or null.
+`searchPlaces` keeps the places whose title, category, floor and other names (`keywords`) together hold every word, ignoring case and accents, with title matches first. Both options may be left out. A place with no category, floor or other names is found by its title. `placeCategory(place)` gives one place's category, or null.
 
 ## Scanned codes
 
