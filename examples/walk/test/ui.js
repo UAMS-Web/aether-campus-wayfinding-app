@@ -527,3 +527,78 @@ test('search, refresh, retry and walk using real HTTP', async t => {
   await page.waitForSelector('#find:enabled')
   assert(!await page.isVisible('#error'))
 })
+
+test('waits, a refresh and a swap are said, and the focus stays on the button that was tapped', async t => {
+  const server = testServer(()=>'Library')
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  t.after(()=>server.close())
+  const browser = await chromium.launch({channel:'chrome'})
+  t.after(()=>browser.close())
+  const p = await browser.newPage({viewport:{width:320,height:640},hasTouch:true})
+  p.setDefaultTimeout(3000)
+  const errors = []
+  p.on('pageerror',e => errors.push(e.message))
+  let release, held = null, failing = false
+  const hold = () => { held = new Promise(resolve => { release = resolve }) }
+  const counts = {places:0,route:0}
+  for (const name of ['places','route']) await p.route(url => url.pathname.endsWith('/'+name),async route => {
+    counts[name]++
+    await held
+    await (failing ? route.abort() : route.continue()).catch(()=>{})
+  })
+  const said = id => p.textContent('#'+id), focused = () => p.evaluate(() => document.activeElement.id)
+  const says = (id,words) => p.waitForFunction(([id,words]) => document.querySelector('#'+id).textContent === words,[id,words])
+  await p.goto('http://127.0.0.1:'+server.address().port)
+  await says('loaded','3 places loaded.')
+  for (const id of ['loaded','finding','swapped']) assert.equal(await p.getAttribute('#'+id,'role'),'status')
+
+  hold()
+  await p.tap('#reload')
+  await says('loaded','Loading places…')
+  await p.tap('#reload')
+  release()
+  await says('loaded','3 places loaded.')
+  assert.equal(counts.places,2,'a second tap asks for nothing')
+  assert.equal(await focused(),'reload')
+
+  const swap = () => p.locator('#swap').evaluate(e => e.getBoundingClientRect().top + scrollY)
+  const top = await swap()
+  await p.tap('#swap')
+  assert.equal(await said('swapped'),'Swapped. Start: Library. Destination: Garden Gate.')
+  assert.equal(await swap(),top,'the button stays under the finger')
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
+  await p.selectOption('#from','gate')
+  assert.equal(await said('swapped'),'')
+  await p.selectOption('#to','library')
+
+  // A request that fails, tapped twice.
+  hold()
+  failing = true
+  await p.tap('#find')
+  await says('finding','Finding directions…')
+  await p.tap('#find')
+  release()
+  await p.waitForSelector('#error')
+  assert.equal(counts.route,1,'a second tap asks for nothing')
+  assert.deepEqual([await said('finding'),await focused()],['','find'])
+  failing = false
+
+  // Typing drops the request and its message.
+  hold()
+  await p.tap('#find')
+  await says('finding','Finding directions…')
+  await p.locator('#search-to').pressSequentially('lib')
+  assert.equal(await said('finding'),'')
+  release()
+
+  // Submitted without leaving the search field, as a script or a screen reader can.
+  held = null
+  assert.equal(await focused(),'search-to')
+  await p.evaluate(() => document.querySelector('form').requestSubmit())
+  await p.waitForSelector('#start')
+  assert.match(await p.innerText('#title'),/Garden Gate → Library/)
+  assert.equal(await p.locator('#map .map-route').count(),1)
+  assert(await p.locator('#error').evaluate(e => e.hidden))
+  assert.equal(await said('finding'),'')
+  assert.deepEqual(errors,[])
+})

@@ -50,3 +50,21 @@ test('respect retry delay per endpoint',async()=>{
   await assert.rejects(client.route({from:'a',to:'b'}),{reason:'rate_limited'})
   assert.equal(calls,2)
 })
+
+test('report a limit whose body is not the contract\'s, and keep the server\'s own words when it is',async()=>{
+  const headers = {'Retry-After':'30'}
+  for (const body of ['<html>Slow down</html>','','{"message":"Too Many Attempts."}','{"version":2,"status":"failed"}']) {
+    const client = createServerEngine({base,request:async()=>new Response(body,{status:429,headers})})
+    const limit = {reason:'rate_limited',message:/^Too many requests/}
+    await assert.rejects(client.places(),limit,body)
+    await assert.rejects(client.route({from:'a',to:'b'}),limit,body)
+  }
+  const told = {version:1,status:'failed',reason:'rate_limited',message:'Wait half a minute.'}
+  const client = createServerEngine({base,request:async()=>Response.json(told,{status:429,headers})})
+  await assert.rejects(client.places(),{reason:'rate_limited',message:'Wait half a minute.'})
+  const broken = createServerEngine({base,request:async()=>new Response('<html>',{status:503})})
+  await assert.rejects(broken.places(),{reason:'unreachable'})
+  const stopped = new AbortController(), reason = Error('stopped')
+  const left = createServerEngine({base,request:async()=>{ stopped.abort(reason); return new Response('',{status:429,headers}) }})
+  await assert.rejects(left.places(stopped.signal),error=>error === reason)
+})

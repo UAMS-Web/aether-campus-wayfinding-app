@@ -47,7 +47,7 @@ Run `npm ci` and `npm run serve` in `examples/walk` on macOS or Windows. Open ht
 
 1. Search for Garden Gate and Library. Try both walks and the Sun Terrace failure.
 2. Change the text in `library.txt` to Oak Library. Tap Refresh places, search for Oak, then request directions. Restore the original name and refresh again. No rebuild is needed.
-3. Stop the server while the planner is open. Request a walk, restart the server and tap Try again. Repeat with Refresh places and Retry loading places.
+3. Stop the server while the planner is open. Request a walk, restart the server and tap Try again. Repeat with Refresh places and Retry loading places. Expect `Finding directions…` or `Loading places…` while the app waits.
 
 The default build stays offline. To bundle a server connection, set `AETHER_API` for the build to the full action base ending in `/!/aether-campus-wayfinding/`. For a booted iOS simulator on the server Mac, use this command after adding iOS.
 
