@@ -32,7 +32,8 @@ The optional UI test uses an installed copy of Chrome. It intercepts requests lo
 5. Swap places. Confirm the walk now ends at Garden Gate.
 6. On each route, check that the map shows the start (A), the destination (B) and the named entrance. Tap Next and Back and check that the dashed section matches the written step. Try +, −, the arrows, This step and Full route, then drag with one finger and pinch with two.
 7. With VoiceOver or TalkBack on, complete a walk using the written directions and the map buttons.
-8. Choose Sun Terrace. Expect a helpful failure. Choose the same place twice and check the message. Switch back to two connected places and confirm the warning clears.
+8. Under Start, search for part of a name, a category and a floor (`gate`, `outdoors`, `level 1`), then choose a category and clear it. Check that each list and its count are right, that a word nothing matches says so, and that a screen reader speaks the count.
+9. Choose Sun Terrace. Expect a helpful failure. Choose the same place twice and check the message. Switch back to two connected places and confirm the warning clears.
 
 ## Change the sample
 

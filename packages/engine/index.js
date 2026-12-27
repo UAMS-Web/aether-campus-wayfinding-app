@@ -63,6 +63,45 @@ export function directions(route) {
   }
 }
 
+/** A place's category as {slug, title}, or null. One with only a slug or only a title uses it for both. */
+export function placeCategory(place) {
+  const {slug, title} = place?.category ?? {}
+  const known = [slug, title].filter(text)
+  return known.length ? {slug:known[0], title:known.at(-1)} : null
+}
+
+/** The categories the places are in, each once, by title. */
+export function placeCategories(places) {
+  const found = new Map()
+  for (const category of places.map(placeCategory)) if (category && !found.has(category.slug)) found.set(category.slug, category)
+  return [...found.values()].sort((a, b) => a.title.localeCompare(b.title))
+}
+
+// Text as it is compared: without case, accents, curly apostrophes, long dashes or extra space.
+const letters = {ø:'o', ł:'l', đ:'d', æ:'ae', œ:'oe', ß:'ss', ς:'σ'}
+const fold = value => text(value) ?
+  value.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[øłđæœßς]/g,c=>letters[c])
+    .replace(/[‘’ʼ]/g,"'").replace(/[\u2010-\u2015\u2212]/g,'-').trim().replace(/\s+/g,' ') : ''
+
+/**
+ * The places holding every word of `search` in their title, category or floor, and in the category with
+ * the slug `category` when one is given. Matches on the title alone come first; the list's order is kept otherwise.
+ */
+export function searchPlaces(places, {search = '', category = ''} = {}) {
+  const phrase = fold(search), words = phrase.split(' ')
+  const ranked = [[], [], [], []]
+  for (const place of places) {
+    const own = placeCategory(place)
+    if (category && own?.slug !== category) continue
+    const title = fold(place.title), fields = [title, fold(own?.title), fold(place.floor)]
+    if (!words.every(word => fields.some(field => field.includes(word)))) continue
+    const rank = title.includes(phrase) ? 0 : words.every(word => title.includes(word)) ? 1 :
+      fields.some(field => field.includes(phrase)) ? 2 : 3
+    ranked[rank].push(place)
+  }
+  return ranked.flat()
+}
+
 /** Connect to the versioned places and route endpoints under one action URL. */
 export function createServerEngine({base, request = fetch, timeout = 10000}) {
   const root = new URL(base)

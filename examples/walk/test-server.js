@@ -30,9 +30,7 @@ export function testServer(getName = () => readFile(new URL('./library.txt',impo
         .end(JSON.stringify({version:1,...data}))
       const title = (await getName()).trim()
       const rename = p => p.id === 'library' ? title : p.title
-      if (path === prefix+'places') return send(200,{status:'ok',places:campus.places.map(p=>({
-        id:p.id,title:rename(p),lat:p.lat,lng:p.lng,kind:'place',category:null,floor:null
-      }))})
+      if (path === prefix+'places') return send(200,{status:'ok',places:campus.places.map(p=>({...p,title:rename(p)}))})
       if (path !== prefix+'route') return res.writeHead(404).end()
       const [from,to] = ['from','to'].map(k=>url.searchParams.get(k))
       if (![from,to].every(id=>campus.places.some(p=>p.id===id)))
