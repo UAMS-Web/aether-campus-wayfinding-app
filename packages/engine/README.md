@@ -100,4 +100,10 @@ Display both entrance details and notes even on step-free walks. RouteError carr
 
 ## Versioned server
 
-Use `createServerEngine({base})` with an HTTPS action base shared by the places and route services. Loopback HTTP is available for tests. Call `await engine.places(signal)` to fetch the directory, then pass selected IDs to `engine.route` as above. `await engine.anchors(signal)` fetches the codes in use. Every method expects numeric version 1. The default timeout is 10000 ms. Tests may supply a fetch-compatible `request` and a shorter `timeout`. The offline example retains the unversioned local adapter.
+```js
+import {createServerEngine} from '@aether/wayfinding'
+
+const engine = createServerEngine({base: 'https://www.example.org/!/aether-campus-wayfinding/'})
+```
+
+`base` is the address the server's places, codes and route services share: the site's address and, for the Statamic add-on, `/!/aether-campus-wayfinding/`. It must use HTTPS. Loopback HTTP is available for tests. Call `await engine.places(signal)` to fetch the directory, then pass selected IDs to `engine.route` as above. `await engine.anchors(signal)` fetches the codes in use. Every method expects numeric version 1. The default timeout is 10000 ms. Tests may supply a fetch-compatible `request` and a shorter `timeout`. The offline example retains the unversioned local adapter.
