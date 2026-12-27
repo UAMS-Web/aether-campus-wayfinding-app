@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Campus wayfinding route contract
-  version: 2.1.0
+  version: 2.2.0
   summary: Walking routes between two places on a campus.
   description: >-
     The contract the campus wayfinding app depends on. The Statamic add-on
@@ -56,6 +56,54 @@ paths:
                             title: {type: [string, 'null']}
         '429':
           description: Directory request limit reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+  /anchors:
+    get:
+      operationId: getAnchors
+      summary: List every QR code in use with the place it marks.
+      description: >-
+        A client matches a scanned code itself and never sends it. A code that
+        is retired or never existed is left out.
+      parameters:
+        - name: site
+          in: query
+          description: The handle of the site whose codes to list, on a host with more than one.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The codes in use, in code order. Empty when there are none.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, status, anchors]
+                properties:
+                  version: {const: 1}
+                  status: {const: ok}
+                  anchors:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, place]
+                      properties:
+                        code:
+                          type: string
+                          description: The last part of the address a printed code holds, in lower case.
+                        place:
+                          type: string
+                          description: The id `/places` gives the place.
+        '422':
+          description: The request names a site the server does not have.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+        '429':
+          description: Code list request limit reached.
           content:
             application/json:
               schema:
