@@ -638,7 +638,8 @@ test('the text follows the size the visitor chose', async t => {
     for (const [name,,size] of small.found) if (/^(search|category|from$|to$)/.test(name)) assert(size >= 16, name+' '+size)
   }
   await check('the plan',{campus:12,from:17,'search-from':16,'category-from':16,'about-from':14,find:17,hint:14})
-  await p.tap('#find')
+  // Without a server, the arrow of this button is the page's own.
+  await p.getByRole('button',{name:'Show directions',exact:true}).tap()
   await p.waitForSelector('#start')
   await check('the overview',{edit:17,title:34,stats:17,key:12,start:17,'zoom-in':17})
   await p.tap('#start')

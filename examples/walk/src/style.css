@@ -8,9 +8,9 @@ main{margin:auto;max-width:560px;padding:0 20px 26px}
 header,header b,.toggle,.buttons,button{display:flex;align-items:center;justify-content:space-between;gap:10px}
 header{flex-wrap:wrap;padding:19px 0;font-size:calc(18rem/17);letter-spacing:-.5px}
 small,.hint{font-size:calc(14rem/17);color:#47645c;font-weight:450;letter-spacing:0}
-header small{border:1px solid #c4d2c7;border-radius:30px;padding:5px 10px;font-size:calc(12rem/17)}
+header small{border:1px solid #c4d2c7;border-radius:30px;padding:5px 10px;font-size:max(11px,calc(12rem/17))}
 .hero{background:#d7ebe1;border-radius:22px;overflow:hidden;padding:22px 0 0}
-#campus,.eyebrow,label:not(.toggle){font-size:calc(12rem/17);font-weight:750;text-transform:uppercase;letter-spacing:1.6px;color:#36685a}
+#campus,.eyebrow,label:not(.toggle){font-size:max(11px,calc(12rem/17));font-weight:750;text-transform:uppercase;letter-spacing:1.6px;color:#36685a}
 .hero :is(h1,div){margin:0 22px}
 h1,h2{font:normal max(clamp(34px,9vw,46px),min(1.3rem,15vw))/1.12 Georgia,serif;letter-spacing:-1.2px;margin:10px 0}
 .hero h1{margin-top:5px}
@@ -19,7 +19,7 @@ img{display:block;width:100%;margin-top:-8px}
 label:not(.toggle){display:block;padding:12px 48px 9px 0}
 .pair div:last-child{border-top:1px solid #dae2db}
 select{width:100%;background:white;color:#153e36;border:0;font:600 max(16px,calc(19rem/17)) system-ui;padding:3px 0;margin:0;min-height:34px}
-button{cursor:pointer;font:650 1rem system-ui;border:none;border-radius:15px;color:white;background:var(--green);padding:15px 20px;min-height:54px;width:100%}
+button{flex-wrap:wrap;cursor:pointer;font:650 1rem system-ui;border:none;border-radius:15px;color:white;background:var(--green);padding:15px 20px;min-height:54px;width:100%}
 button:active{filter:brightness(1.25)}
 button span{font-size:calc(23rem/17);line-height:1}
 #swap{position:absolute;top:50%;right:12px;transform:translateY(-50%);padding:0;width:44px;min-height:44px;justify-content:center;border-radius:50%;color:#124c41;background:#d7ebe1;font-size:24px}
@@ -63,4 +63,4 @@ input[type=search]{width:100%;padding:9px;font:max(16px,calc(16rem/17)) system-u
 #map{display:block;width:100%;height:clamp(220px,36vh,320px);background:#e4efdc;border-radius:18px;touch-action:none;cursor:grab;user-select:none}
 .map-tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .map-tools button{width:auto;flex:1 0 44px;min-height:44px;padding:8px;justify-content:center;background:#d7ebe1;color:#124c41}
-.key{font-size:calc(12rem/17);color:#47645c;margin:6px 0 0}
+.key{font-size:max(11px,calc(12rem/17));color:#47645c;margin:6px 0 0}
