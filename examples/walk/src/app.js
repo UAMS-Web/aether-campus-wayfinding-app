@@ -89,7 +89,10 @@ if (base) {
   el('.hint').hidden = false
   put('.hint','Refresh places to see campus changes.')
   reload.hidden = false
-  reload.onclick = refresh
+  reload.onclick = () => {
+    reload.focus()
+    refresh()
+  }
   refresh()
 } else showPlaces(campus.places)
 
@@ -98,6 +101,7 @@ function reset(keepScan = false) {
   pending?.abort()
   pending = null
   put('#finding','')
+  put('#swapped','')
   if (!keepScan || !scan) {
     scan?.abort()
     scanned('')
@@ -162,7 +166,7 @@ el('#swap').onclick = () => {
   for (const select of [from,to]) describe(select)
   reset()
   const [start,end] = [from,to].map(select => directory.find(p => p.id === select.value)?.title)
-  scanned('Swapped. Start: '+start+'. Destination: '+end+'.')
+  put('#swapped','Swapped. Start: '+start+'. Destination: '+end+'.')
 }
 el('#edit').onclick = () => { reset(); from.focus() }
 function add(parent, tag, value) {

@@ -550,7 +550,7 @@ test('waits, a refresh and a swap are said, and the focus stays on the button th
   const says = (id,words) => p.waitForFunction(([id,words]) => document.querySelector('#'+id).textContent === words,[id,words])
   await p.goto('http://127.0.0.1:'+server.address().port)
   await says('loaded','3 places loaded.')
-  for (const id of ['loaded','finding','scanned']) assert.equal(await p.getAttribute('#'+id,'role'),'status')
+  for (const id of ['loaded','finding','swapped']) assert.equal(await p.getAttribute('#'+id,'role'),'status')
 
   hold()
   await p.tap('#reload')
@@ -561,11 +561,14 @@ test('waits, a refresh and a swap are said, and the focus stays on the button th
   assert.equal(counts.places,2,'a second tap asks for nothing')
   assert.equal(await focused(),'reload')
 
+  const swap = () => p.locator('#swap').evaluate(e => e.getBoundingClientRect().top + scrollY)
+  const top = await swap()
   await p.tap('#swap')
-  assert.equal(await said('scanned'),'Swapped. Start: Library. Destination: Garden Gate.')
+  assert.equal(await said('swapped'),'Swapped. Start: Library. Destination: Garden Gate.')
+  assert.equal(await swap(),top,'the button stays under the finger')
   assert(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
   await p.selectOption('#from','gate')
-  assert.equal(await said('scanned'),'')
+  assert.equal(await said('swapped'),'')
   await p.selectOption('#to','library')
 
   // A request that fails, tapped twice.
@@ -595,7 +598,7 @@ test('waits, a refresh and a swap are said, and the focus stays on the button th
   await p.waitForSelector('#start')
   assert.match(await p.innerText('#title'),/Garden Gate → Library/)
   assert.equal(await p.locator('#map .map-route').count(),1)
-  assert(!await p.isVisible('#error'))
+  assert(await p.locator('#error').evaluate(e => e.hidden))
   assert.equal(await said('finding'),'')
   assert.deepEqual(errors,[])
 })
