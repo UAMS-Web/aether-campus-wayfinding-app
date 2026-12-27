@@ -29,8 +29,8 @@ The setup script builds the app revision it pins. The pinned revision predates t
 
 Each phone needs a debug build that is not in this repository.
 
-- **Android, over USB.** Make it from `work/examples/walk` with the [Aether Walk guide](../walk/README.md), and sync with `AETHER_API='http://127.0.0.1:4188/!/aether-campus-wayfinding/' npm run sync`. Android refuses plain HTTP by default, so allow it for `127.0.0.1` in the generated Android project of the debug build only, never in a release.
-- **iPhone, over Wi-Fi.** This repository cannot make this build. The bridge serves the iPhone over plain HTTP, and the engine accepts plain HTTP only from the same device, so `npm run sync` stops with "Use an HTTPS action URL or local test server." The iPhone walk in [#14](https://github.com/UAMS-Web/aether-campus-wayfinding-app/issues/14) used a build made for that session. The bridge still serves such a build.
+- **Android, over USB.** Make it from `work/examples/walk` with the [Aether Walk guide](../walk/README.md), and sync with `AETHER_API='http://127.0.0.1:4188/!/aether-campus-wayfinding/' npm run sync`. Android refuses plain HTTP by default, so allow it for `127.0.0.1` in the generated Android project of the debug build only, never in a release. The sync also changes the files the bridge serves to the browser. Before you use the browser or the two check scripts again, run `AETHER_API='http://127.0.0.1:4191/!/aether-campus-wayfinding/' npm run build` in the same folder.
+- **iPhone, over Wi-Fi.** This repository cannot make this build. The bridge serves the iPhone over plain HTTP, and the engine accepts plain HTTP only from the same device, so `npm run sync` stops with "Use an HTTPS action URL or local test server." The iPhone walk in [#14](https://github.com/UAMS-Web/aether-campus-wayfinding-app/issues/14) used a build made for that session. The bridge serves such a build only when its address is `http://<LINDEN_HOST>:4189/!/aether-campus-wayfinding/`, with the `LINDEN_HOST` set below.
 
 On a trusted test LAN only, replace the browser-only bridge command with this one on the test Mac:
 

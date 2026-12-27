@@ -61,7 +61,7 @@ paths:
                         url:
                           type: string
                           format: uri-reference
-                          description: The place's web page. Only a place from another package that names one has it. Add-on v0.3.0 and earlier do not send it.
+                          description: The place's web page. Only a place from another package, or a building listed under one, can have it. Add-on v0.3.0 and earlier do not send it.
                         lat: {type: [number, 'null']}
                         lng: {type: [number, 'null']}
                         category:
@@ -178,8 +178,8 @@ paths:
           in: query
           required: false
           description: >-
-            `1`, `true`, `on` and `yes` ask for a route without steps. Any other
-            value, or none, does not.
+            `1`, `true`, `on` and `yes` ask for a route without steps, in any
+            case. Any other value, or none, does not.
           schema:
             type: string
             examples:
@@ -316,7 +316,8 @@ components:
           type: boolean
           description: >-
             Whether the route was planned without steps. An end may still not
-            be step-free; `notes` says so.
+            be step-free. `notes` says so for a building, and for no other
+            place.
         distance:
           type: integer
           minimum: 0
@@ -324,7 +325,7 @@ components:
         duration:
           type: integer
           minimum: 0
-          description: Estimated walking time in seconds.
+          description: Estimated walking time in seconds, with the time to change floors.
         summary:
           type: string
           description: The distance and time as one line for a person.
@@ -352,7 +353,8 @@ components:
           format: uri-reference
           description: >-
             Optional. The page that draws the route on the building's floor
-            plans, or null when there is none.
+            plans, or null when there is none. The add-on sends it relative
+            to the site.
         closures:
           type: array
           description: >-

@@ -43,7 +43,7 @@ The places the add-on's directory lists, in its order: published entries of the 
 | `category` | object or null | `slug` and `title`, each a string or null. |
 | `floor` | string or null | The floor's label, for a person. |
 | `lat`, `lng` | number or null | The place's point, when it has one. |
-| `url` | string | The place's web page. Only a supplied place that names one has this field. It may be relative to the site. Since `v0.4.0`. |
+| `url` | string | The place's web page. Only a place another package supplies, or a building listed under one, can have this field. It may be relative to the site. Since `v0.4.0`. |
 | `keywords` | array of strings | **After `v0.4.0`** ([commit `aa9aa78`](https://github.com/UAMS-Web/aether-campus-wayfinding/blob/aa9aa78ef1f31a137bc61380f2fbecf8c5702db2/src/Http/Controllers/PlacesController.php)). Other names people search for, empty when there are none. |
 
 The list is empty when the site has no places. A listed place can still fail to route.
@@ -86,7 +86,7 @@ GET /!/aether-campus-wayfinding/route?from=<id>&to=<id>&step_free=1
 | --- | --- | --- |
 | `from` | yes | The id of the start place. A string; surrounding space is trimmed. |
 | `to` | yes | The id of the destination place. Same rules. |
-| `step_free` | no | `1`, `true`, `on` and `yes` ask for a route without steps. Any other value, or none, does not. |
+| `step_free` | no | `1`, `true`, `on` and `yes` ask for a route without steps, in any case. Any other value, or none, does not. |
 | `site` | no | See [the site of a request](#the-site-of-a-request). |
 
 `from` and `to` name places by `id`, never by coordinates. Send ids from the places endpoint: a building that another package supplies is also found by that package's own identifier, and the answer then carries the listed `id`, not the one sent. The shared engine refuses such an answer.
@@ -100,13 +100,13 @@ Status `200`, JSON ([`RouteController`][controller], [`Route`][route]).
 | `from`, `to` | object | The start and the destination, with the fields below. |
 | `step_free` | boolean | Whether the route was planned without steps. |
 | `distance` | integer | Meters. |
-| `duration` | integer | Estimated seconds at the site's walking speed, with the wait for an elevator. |
+| `duration` | integer | Estimated seconds at the site's walking speed, with the time to change floors, such as the wait for an elevator. |
 | `summary` | string | One line, such as `156 m, about 3 minutes on foot`. |
 | `geometry` | object | A GeoJSON `LineString`. `coordinates` holds positions as `[longitude, latitude]`, start first. |
 | `steps` | array | What to do, in order, with the fields below. |
 | `floors` | array | The floors the route passes through, in order, with `null` for each time it is outdoors. A route outdoors has `[null]`. |
 | `notes` | array of strings | What to know before setting out, such as a missing step-free entrance or steps on the way. May be empty. |
-| `floor_plans_url` | string or null | The page that draws the route on the building's floor plans, or `null` when the route stays outdoors or there is no such page. |
+| `floor_plans_url` | string or null | The page that draws the route on the building's floor plans, or `null` when the route stays outdoors or there is no such page. The add-on sends it relative to the site. |
 | `closures` | array | The closed walkways, connectors and entrances the route goes around, the same ones `notes` names. Empty when no closure changes the route. |
 
 | Field of `from` and `to` | Type | Meaning |
@@ -137,7 +137,11 @@ The line can hold one position, which GeoJSON does not allow, when the two place
 
 ### What `step_free` promises
 
-A step-free route follows no walkway marked as having steps and takes no stairs or escalator. On its way indoors it goes through no entrance recorded as not step-free. A building is reached at its step-free entrance when one is recorded with a point. When none is, the route uses the main entrance or the building's own point and says so in `notes` ([`RoutePlanner`][planner]). So `step_free: true` alone does not mean both ends are step-free; read `notes`.
+A step-free route follows no walkway marked as having steps and takes no stairs or escalator. On its way indoors it goes through no entrance recorded as not step-free. A building is reached at its step-free entrance when one is recorded with a point. When none is, the route uses the main entrance or the building's own point and says so in `notes` ([`RoutePlanner`][planner]).
+
+That note is written only for a building. At any other place, such as a point of interest inside one, nothing in the answer tells whether the end is step-free: a place with no point of its own is reached at its building's main entrance, without a note, and `summary` can still end in "step-free". So a client does not call an end step-free because `step_free` is true and `notes` is empty.
+
+**After `v0.4.0`** ([open pull request #154](https://github.com/UAMS-Web/aether-campus-wayfinding/pull/154), not merged): such a place is reached like its building, with the note, and another note says when the way between an end and the walkways may have steps.
 
 ## Failure
 
@@ -160,17 +164,17 @@ A failure the add-on reports has this body on every endpoint ([`RouteController`
 | `no_coordinate` | 422 | A place has no point. |
 | `same_point` | 422 | Two different places are at one point on one floor. |
 | `unavailable` | 503 | The site has no usable walkways file. |
-| `no_step_free_route` | 404 | Ways exist, and every one has steps. |
+| `no_step_free_route` | 404 | Ways exist, and every one has steps or, indoors, an entrance recorded as not step-free. |
 | `no_route` | 404 | No walkway connects the two places. |
 
-The rows are in the order the add-on checks them, and it checks the start before the destination, so a request with two faults gets the first. `places`, `anchors` and `beacons` give only the first two.
+The rows are in the order the add-on checks them, so a request with two faults gets the first, with three exceptions. The start is checked in full before the destination, so a start without a point comes before an unknown destination. Two different ids of one place are compared only after both are found. And `same_point` is checked once more after the walkways are read, for a place whose floor is not mapped. `places`, `anchors` and `beacons` give only the first two.
 
 Branch on `reason`, show `message`, and treat an unknown `reason` as a failure with its `message`. The server can also answer outside this shape, for example a `500`, a maintenance `503`, or a `404` from a site without the add-on. A client should treat any body it cannot read as "routes cannot be reached", as the add-on's own page does ([`route.js`][js]).
 
 ## Rate limit
 
 - 30 requests a minute from one client address to each endpoint by default, each counted apart. The host sets one number for all of them, `routing.rate_limit` ([`ServiceProvider`][provider], [`config`][config]).
-- Every request counts, including ones that fail ([`ThrottleRequests` 147-176][throttle]).
+- Every request within the limit counts, including ones that fail ([`ThrottleRequests` 147-176][throttle]).
 - Answers within the limit carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
 - A limited request gets `429` with `reason: rate_limited` and the headers `Retry-After` (seconds), `X-RateLimit-Reset` (Unix time), `X-RateLimit-Limit` and `X-RateLimit-Remaining` ([`ThrottleRequests` 237-310][throttle]).
 
@@ -190,7 +194,8 @@ Nothing here is specific to one organization. Each one supplies:
 | --- | --- |
 | The site's address, and the action prefix if changed | The app's configuration |
 | Its places: names, ids, points and building entrances | The `points_of_interest` collection of `aether-campus` ([`PlaceDirectory`][directory]) |
-| Its codes and beacons, if it has any | The `campus_anchors` and `campus_beacons` collections |
+| Its codes and beacons, if it has any | The `campus_anchors` and `campus_beacons` collections; `anchors.url` is the path before a printed code |
+| Its floor plans, if routes go indoors. Without them no place has a floor | The `floor_plans` collection; `floor_plans.url` is the path of the pages |
 | Its walkways, a GeoJSON file | `routing.paths` |
 | How far a place may be from a walkway (default 75 m) | `routing.snap_distance` |
 | Walking speed (default 1.2 m/s) | `routing.walking_speed` |
