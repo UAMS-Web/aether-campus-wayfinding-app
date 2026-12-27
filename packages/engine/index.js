@@ -77,9 +77,12 @@ export function placeCategories(places) {
   return [...found.values()].sort((a, b) => a.title.localeCompare(b.title))
 }
 
-// Text as it is compared: without case, accents, curly apostrophes or extra space.
+// Text as it is compared: without case, accents, curly apostrophes, long dashes or extra space.
+const letters = {ø:'o', ł:'l', đ:'d', æ:'ae', œ:'oe'}
 const fold = value => text(value) ?
-  value.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[‘’ʼ]/g,"'").trim().replace(/\s+/g,' ') : ''
+  // Upper case first, which spells ß as SS.
+  value.toUpperCase().toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[øłđæœ]/g,c=>letters[c])
+    .replace(/[‘’ʼ]/g,"'").replace(/[\u2010-\u2015\u2212]/g,'-').trim().replace(/\s+/g,' ') : ''
 
 /**
  * The places holding every word of `search` in their title, category or floor, and in the category with

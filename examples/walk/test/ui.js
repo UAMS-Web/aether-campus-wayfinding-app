@@ -280,6 +280,54 @@ test('places are searched by name, category and floor the same way offline and f
   }
 })
 
+test('the place chosen follows what is typed, stays when a filter is cleared, and survives a refresh', async t => {
+  const place = (id,title,category,floor=null) => ({id,title,kind:'point_of_interest',category:{slug:category,title:category},floor,lat:null,lng:null})
+  const all = [place('gate','Garden Gate','Outdoors'), place('shop','Campus Shop','Cafes'), place('cafe','Old Cafe','Cafes'),
+    place('desk1','Desk 1','Help','Level 3'), place('desk','Desk','Help','Level 1')]
+  let places = all, release
+  const server = testServer(()=>'Library')
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  t.after(()=>server.close())
+  const browser = await chromium.launch({channel:'chrome'})
+  t.after(()=>browser.close())
+  const p = await browser.newPage({viewport:{width:360,height:760},hasTouch:true})
+  p.setDefaultTimeout(3000)
+  await p.route('**/places',route => route.fulfill({json:{version:1,status:'ok',places}}))
+  await p.route('**/route?*',async route => { await new Promise(resolve => { release = resolve }); await route.continue().catch(()=>{}) })
+  await p.goto('http://127.0.0.1:'+server.address().port)
+  await p.waitForSelector('#find:enabled')
+  const chosen = async () => [await p.inputValue('#from'), await p.inputValue('#to')]
+  const type = async text => { await p.fill('#search-from',''); await p.locator('#search-from').pressSequentially(text) }
+  await type('cafe')
+  assert.deepEqual(await p.locator('#from option').evaluateAll(o => o.map(e => e.value)), ['cafe','shop'])
+  assert.equal((await chosen())[0], 'cafe')
+  await type('level 1')
+  assert.equal((await chosen())[0], 'desk')
+  await p.fill('#search-from','')
+  assert.equal((await chosen())[0], 'desk', 'the place shown stays when the search is cleared')
+  await p.selectOption('#category-from','Help')
+  assert.equal((await chosen())[0], 'desk')
+  await p.selectOption('#category-from','')
+  assert.equal((await chosen())[0], 'desk')
+  // Typing drops a route still on its way.
+  await p.tap('#find')
+  while (!release) await p.waitForTimeout(10)
+  await p.locator('#search-to').pressSequentially('o')
+  release()
+  await p.waitForTimeout(200)
+  assert(await p.isVisible('#plan') && !await p.isVisible('#error'))
+  assert(await p.isEnabled('#find'))
+  // The start is gone from the campus, and the destination is the first place left.
+  await p.fill('#search-to','')
+  await p.selectOption('#from','desk')
+  await p.selectOption('#to','gate')
+  places = all.filter(q => q.id !== 'desk')
+  await p.tap('#reload')
+  await p.waitForFunction(() => ![...document.querySelector('#from').options].some(o => o.value === 'desk'))
+  assert.deepEqual(await chosen(), ['shop','gate'])
+  assert.equal(await p.textContent('#about-from'), 'Cafes')
+})
+
 test('search, refresh, retry and walk using real HTTP', async t => {
   let title = 'Library'
   const server = testServer(()=>{

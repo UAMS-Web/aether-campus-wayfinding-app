@@ -18,29 +18,34 @@ const detail = place => place ? [placeCategory(place)?.title,place.floor].filter
 // A long name can hide the rest of the chosen entry, so its category and floor are written under it too.
 const describe = select => put('#about-'+select.id,detail(directory.find(p=>p.id===select.value)))
 const picked = new Map()   // the last place each list had selected, kept while a search matches nothing
-function populate(select) {
+// Typing takes the best match. Otherwise the place shown stays chosen for as long as it is listed.
+function populate(select, best = false) {
   const search = el('#search-'+select.id).value, category = el('#category-'+select.id).value
   if (select.value) picked.set(select,select.value)
   const found = searchPlaces(directory,{search,category})
   select.replaceChildren(...found.map(p =>
     new Option([p.title,detail(p)].filter(Boolean).join(' · '),p.id)))
   if (!found.length) select.add(new Option('No matches',''))
-  if (found.some(p=>p.id===picked.get(select))) select.value = picked.get(select)
+  if (!best && found.some(p=>p.id===picked.get(select))) select.value = picked.get(select)
   describe(select)
   return found.length
 }
 for (const select of [from,to]) {
-  const filter = () => {
+  const search = el('#search-'+select.id), status = el('#found-'+select.id)
+  const filter = best => {
     reset()
-    const count = populate(select)
-    put('#found-'+select.id,!count ? 'No places match. Try another word or category.' : count === 1 ? '1 place' : count+' places')
+    const count = populate(select,best)
+    const words = !count ? 'No places match. Try another word or category.' : count === 1 ? '1 place' : count+' places'
+    // Written only when it changes, so a screen reader is not given the same count at every key.
+    if (status.textContent !== words) status.textContent = words
   }
-  el('#search-'+select.id).oninput = filter
-  el('#category-'+select.id).onchange = filter
+  search.oninput = () => filter(Boolean(search.value.trim()))
+  el('#category-'+select.id).onchange = () => filter(false)
   select.onchange = () => describe(select)
 }
 function showPlaces(places) {
   directory = places
+  const [start,end] = [from,to].map(select => select.value || picked.get(select))
   for (const select of [from,to]) {
     const category = el('#category-'+select.id), categories = placeCategories(places)
     el('#search-'+select.id).value = ''
@@ -49,8 +54,12 @@ function showPlaces(places) {
     put('#found-'+select.id,'')
     populate(select)
   }
-  if (from.value === to.value) to.selectedIndex = 1
-  describe(to)
+  // Both ends on one place: move the end whose own place is gone, or the destination.
+  if (from.value === to.value) {
+    const moved = to.value === end && from.value !== start ? from : to
+    moved.selectedIndex = moved.selectedIndex ? 0 : 1
+    describe(moved)
+  }
 }
 async function refresh() {
   reset()
