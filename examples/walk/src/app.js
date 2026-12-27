@@ -8,7 +8,7 @@ const engine = base ? createServerEngine({base}) : createEngine({endpoint:campus
 const el = selector => document.querySelector(selector)
 const put = (selector, value) => { el(selector).textContent = value }
 const from = el('#from'), to = el('#to'), free = el('#free')
-let guide, route, pending, scan, loading = false   // pending and scan stop a request and a scan under way
+let guide, route, pending, scan   // pending and scan stop a request and a scan under way
 const map = createMap(el('#map'), campusMap)
 
 put('#campus', document.querySelector('meta[name="campus-name"]')?.content || campus.name)
@@ -61,27 +61,23 @@ function showPlaces(places) {
     describe(moved)
   }
 }
-// The tapped buttons stay enabled while they work, because disabling one takes the focus from it.
 async function refresh() {
-  if (loading) return
-  loading = true
   reset()
+  reload.disabled = true
   el('fieldset').disabled = true
-  put('#loaded','Loading places…')
+  put('#reload','Loading places…')
   try {
     const places = await engine.places()
     if (places.length < 2) throw Error('At least two places are needed to plan a walk.')
     showPlaces(places)
     el('fieldset').disabled = false
     put('#reload','Refresh places')
-    put('#loaded',places.length+' places loaded.')
   } catch (error) {
-    put('#loaded','')
     el('#error').hidden = false
     put('#error',error.message)
     put('#reload','Retry loading places')
   } finally {
-    loading = false
+    reload.disabled = false
   }
 }
 if (base) {
@@ -89,24 +85,19 @@ if (base) {
   el('.hint').hidden = false
   put('.hint','Refresh places to see campus changes.')
   reload.hidden = false
-  reload.onclick = () => {
-    reload.focus()
-    refresh()
-  }
+  reload.onclick = refresh
   refresh()
 } else showPlaces(campus.places)
 
 // Only a change to the start stops a scan under way, since a scan sets nothing else.
 function reset(keepScan = false) {
   pending?.abort()
-  pending = null
-  put('#finding','')
-  put('#swapped','')
   if (!keepScan || !scan) {
     scan?.abort()
     scanned('')
   }
   if (base) put('#find','Show directions →')
+  el('#find').disabled = false
   el('#error').hidden = true
   el('#trip').hidden = true
   el('#plan').hidden = false
@@ -165,8 +156,6 @@ el('#swap').onclick = () => {
   to.value = old
   for (const select of [from,to]) describe(select)
   reset()
-  const [start,end] = [from,to].map(select => directory.find(p => p.id === select.value)?.title)
-  put('#swapped','Swapped. Start: '+start+'. Destination: '+end+'.')
 }
 el('#edit').onclick = () => { reset(); from.focus() }
 function add(parent, tag, value) {
@@ -176,13 +165,10 @@ function add(parent, tag, value) {
 }
 el('form').onsubmit = async event => {
   event.preventDefault()
-  // Leaving a field reports its change now. Later, it would clear the route that was found.
-  el('#find').focus()
-  if (pending) return
   reset()
   pending = new AbortController()
   const {signal} = pending
-  put('#finding','Finding directions…')
+  el('#find').disabled = true
   try {
     const result = await engine.route({from:from.value,to:to.value,stepFree:free.checked},signal)
     if (signal.aborted) return
@@ -211,10 +197,7 @@ el('form').onsubmit = async event => {
     put('#error',error.message)
     if (base) put('#find','Try again')
   } finally {
-    if (!signal.aborted) {
-      pending = null
-      put('#finding','')
-    }
+    if (!signal.aborted) el('#find').disabled = false
   }
 }
 function overview() {

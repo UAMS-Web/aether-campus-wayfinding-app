@@ -229,7 +229,6 @@ export function createServerEngine({base, request = fetch, timeout = 10000}) {
   if (!root.pathname.endsWith('/')) root.pathname += '/'
   /** @type {Map<string, number>} */
   const blockedUntil = new Map()
-  const tooMany = () => new RouteError('rate_limited','Too many requests. Please wait before trying again.')
 
   /**
    * @param {URL} url
@@ -238,34 +237,30 @@ export function createServerEngine({base, request = fetch, timeout = 10000}) {
   async function load(url, {signal} = {}) {
     const key = url.pathname
     if ((blockedUntil.get(key) ?? 0) > Date.now())
-      throw tooMany()
+      throw new RouteError('rate_limited','Too many requests. Please wait before trying again.')
     const controller = new AbortController()
     const stop = () => controller.abort()
     if (signal?.aborted) throw signal.reason
     signal?.addEventListener('abort', stop, {once:true})
     const timer = setTimeout(stop, timeout)
-    let limited = false
     try {
       const response = await request(url, {
         signal:controller.signal, cache:'no-store', credentials:'omit', redirect:'error'
       })
       if (response.status === 429) {
-        limited = true
         const seconds = Number(response.headers.get('Retry-After'))
         blockedUntil.set(key, Date.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds : 60)*1000)
       }
       const body = await response.json()
-      if (body?.version === 1 && body.status === 'failed' && text(body.reason) && text(body.message))
-        throw new RouteError(body.reason,body.message)
-      if (limited) throw Error()   // A proxy can send a 429 of its own, in any form.
       if (body?.version !== 1)
         throw new RouteError('version','This server uses an unsupported format. Check the campus settings.')
+      if (body.status === 'failed' && text(body.reason) && text(body.message))
+        throw new RouteError(body.reason,body.message)
       if (!response.ok || body.status !== 'ok') throw Error()
       return body
     } catch (error) {
       if (signal?.aborted) throw signal.reason
       if (error instanceof RouteError) throw error
-      if (limited) throw tooMany()
       throw new RouteError('unreachable','Cannot reach the campus service. Check the connection and try again.')
     } finally {
       clearTimeout(timer)
