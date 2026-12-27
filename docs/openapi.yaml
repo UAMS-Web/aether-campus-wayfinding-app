@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
-  title: Campus wayfinding route contract
-  version: 2.2.0
-  summary: Walking routes between two places on a campus.
+  title: Campus wayfinding server contract
+  version: 2.3.0
+  summary: Places, codes, beacons and walking routes on a campus.
   description: >-
     The contract the campus wayfinding app depends on. The Statamic add-on
     `aether-campus-wayfinding` implements it; any other backend may. See
@@ -17,7 +17,7 @@ servers:
       routeBase:
         default: https://example.org/!/aether-campus-wayfinding
         description: >-
-          The address the `route` path hangs from. The add-on serves it under
+          The address the paths hang from. The add-on serves it under
           the site's address plus `/!/aether-campus-wayfinding`, where `!` is
           the host's configurable action prefix.
 security: []
@@ -26,9 +26,16 @@ paths:
     get:
       operationId: getPlaces
       summary: List places in directory order.
+      parameters:
+        - $ref: '#/components/parameters/Site'
       responses:
         '200':
-          description: Places that can be selected as route ends.
+          description: Places that can be selected as route ends. Empty when there are none.
+          headers:
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
           content:
             application/json:
               schema:
@@ -51,6 +58,10 @@ paths:
                           type: array
                           items: {type: string}
                           description: Other names people search for, empty when there are none. Add-on v0.4.0 and earlier do not send it.
+                        url:
+                          type: string
+                          format: uri-reference
+                          description: The place's web page. Only a place from another package that names one has it. Add-on v0.3.0 and earlier do not send it.
                         lat: {type: [number, 'null']}
                         lng: {type: [number, 'null']}
                         category:
@@ -58,12 +69,10 @@ paths:
                           properties:
                             slug: {type: [string, 'null']}
                             title: {type: [string, 'null']}
+        '422':
+          $ref: '#/components/responses/UnknownSite'
         '429':
-          description: Directory request limit reached.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Failure'
+          $ref: '#/components/responses/RateLimited'
   /anchors:
     get:
       operationId: getAnchors
@@ -72,14 +81,15 @@ paths:
         A client matches a scanned code itself and never sends it. A code that
         is retired or never existed is left out.
       parameters:
-        - name: site
-          in: query
-          description: The handle of the site whose codes to list, on a host with more than one.
-          schema:
-            type: string
+        - $ref: '#/components/parameters/Site'
       responses:
         '200':
           description: The codes in use, in code order. Empty when there are none.
+          headers:
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
           content:
             application/json:
               schema:
@@ -101,17 +111,50 @@ paths:
                           type: string
                           description: The id `/places` gives the place.
         '422':
-          description: The request names a site the server does not have.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Failure'
+          $ref: '#/components/responses/UnknownSite'
         '429':
-          description: Code list request limit reached.
+          $ref: '#/components/responses/RateLimited'
+  /beacons:
+    get:
+      operationId: getBeacons
+      summary: List every beacon in use with the place it marks.
+      description: >-
+        A client matches the beacon it hears itself and never sends it, so the
+        server does not learn where a person is.
+      parameters:
+        - $ref: '#/components/parameters/Site'
+      responses:
+        '200':
+          description: The beacons in use, in identifier order. Empty when there are none.
+          headers:
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Failure'
+                type: object
+                required: [version, status, beacons]
+                properties:
+                  version: {const: 1}
+                  status: {const: ok}
+                  beacons:
+                    type: array
+                    items:
+                      type: object
+                      required: [beacon, place]
+                      properties:
+                        beacon:
+                          type: string
+                          description: The identifier the beacon broadcasts, in lower case.
+                        place:
+                          type: string
+                          description: The id `/places` gives the place.
+        '422':
+          $ref: '#/components/responses/UnknownSite'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /route:
     get:
       operationId: getRoute
@@ -141,6 +184,7 @@ paths:
             type: string
             examples:
               - '1'
+        - $ref: '#/components/parameters/Site'
       responses:
         '200':
           description: A route.
@@ -179,27 +223,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Failure'
         '429':
-          description: >-
-            Too many requests from one address. `reason` is `rate_limited`. Wait
-            `Retry-After` seconds before asking again.
-          headers:
-            Retry-After:
-              description: Seconds until a request is accepted again.
-              schema:
-                type: integer
-                minimum: 0
-            X-RateLimit-Reset:
-              description: The Unix time at which a request is accepted again.
-              schema:
-                type: integer
-            X-RateLimit-Limit:
-              $ref: '#/components/headers/RateLimitLimit'
-            X-RateLimit-Remaining:
-              $ref: '#/components/headers/RateLimitRemaining'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Failure'
+          $ref: '#/components/responses/RateLimited'
         '503':
           description: >-
             The site has no usable walkways. `reason` is `unavailable`. A server
@@ -214,9 +238,55 @@ paths:
               schema:
                 $ref: '#/components/schemas/Failure'
 components:
+  parameters:
+    Site:
+      name: site
+      in: query
+      required: false
+      description: >-
+        The handle of the site whose places the request is about, on a host
+        with more than one. Without it, the site the address belongs to.
+      schema:
+        type: string
+  responses:
+    UnknownSite:
+      description: >-
+        The request names a site the server does not have. `reason` is
+        `invalid_request`.
+      headers:
+        X-RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        X-RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Failure'
+    RateLimited:
+      description: >-
+        Too many requests from one address. `reason` is `rate_limited`. Wait
+        `Retry-After` seconds before asking again.
+      headers:
+        Retry-After:
+          description: Seconds until a request is accepted again.
+          schema:
+            type: integer
+            minimum: 0
+        X-RateLimit-Reset:
+          description: The Unix time at which a request is accepted again.
+          schema:
+            type: integer
+        X-RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        X-RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Failure'
   headers:
     RateLimitLimit:
-      description: Requests one address may make a minute.
+      description: Requests one address may make to this path a minute.
       schema:
         type: integer
     RateLimitRemaining:
@@ -270,6 +340,19 @@ components:
           description: What to know before setting out. May be empty.
           items:
             type: string
+        floors:
+          type: array
+          description: >-
+            Optional. The floors the route passes through, in order, with null
+            for each time it is outdoors. A route outdoors has one null.
+          items:
+            $ref: '#/components/schemas/Floor'
+        floor_plans_url:
+          type: [string, 'null']
+          format: uri-reference
+          description: >-
+            Optional. The page that draws the route on the building's floor
+            plans, or null when there is none.
         closures:
           type: array
           description: >-
@@ -277,6 +360,17 @@ components:
             also names. Empty when no closure changes the route.
           items:
             $ref: '#/components/schemas/Closure'
+    Floor:
+      type: [object, 'null']
+      description: A floor, or null outdoors.
+      required: [level, label]
+      properties:
+        level:
+          type: integer
+          description: The floor's number, negative below ground.
+        label:
+          type: string
+          description: The floor's name for a person.
     Closure:
       type: object
       required: [name, geometry]
@@ -326,6 +420,9 @@ components:
         arrival:
           type: [string, 'null']
           description: The entrance's arrival description.
+        floor:
+          description: Optional. The floor the point is on.
+          $ref: '#/components/schemas/Floor'
         lat:
           type: number
           minimum: -90
@@ -344,8 +441,8 @@ components:
           type: array
           description: >-
             Positions from start to destination. GeoJSON requires at least two;
-            the add-on can return one when both ends are the same walkway point
-            (UAMS-Web/aether-campus-wayfinding#69), so a client accepts one.
+            the add-on can return one when both ends are at one point on
+            different floors, so a client accepts one.
           minItems: 1
           items:
             $ref: '#/components/schemas/Position'
@@ -381,6 +478,9 @@ components:
           description: >-
             Optional. The index in `geometry.coordinates` where the step
             begins. It does not decrease from one step to the next.
+        floor:
+          description: Optional. The floor the step begins on.
+          $ref: '#/components/schemas/Floor'
     Failure:
       type: object
       required: [version, status, reason, message, directory_url]

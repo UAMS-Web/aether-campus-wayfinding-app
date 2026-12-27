@@ -5,9 +5,9 @@ const site='http://127.0.0.1:4192'
 const web='http://127.0.0.1:4191'
 const assets={'/':'text/html','/app.js':'text/javascript','/campus.js':'text/javascript','/engine.js':'text/javascript','/map.js':'text/javascript','/campus-map.js':'text/javascript','/linden.js':'text/javascript','/style.css':'text/css','/campus.svg':'image/svg+xml'}
 const bindings=[['browser','127.0.0.1',4191,'127.0.0.1',web]]
-if(process.argv.includes('--phones'))bindings.push(['android','127.0.0.1',4188,'127.0.0.1','https://localhost'],['ios',process.env.LINDEN_IP,4189,'morpheus.local','capacitor://localhost'])
+if(process.argv.includes('--phones'))bindings.push(['android','127.0.0.1',4188,'127.0.0.1','https://localhost'],['ios',process.env.LINDEN_IP,4189,process.env.LINDEN_HOST?.toLowerCase(),'capacitor://localhost'])
 for(const [device,ip,port,host,origin] of bindings) {
- if (!ip) throw Error('Missing LAN address')
+ if (!ip || !host) throw Error('Set LINDEN_IP and LINDEN_HOST')
  createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
   const refuse=(s=403)=>res.writeHead(s).end()
