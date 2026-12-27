@@ -78,10 +78,9 @@ export function placeCategories(places) {
 }
 
 // Text as it is compared: without case, accents, curly apostrophes, long dashes or extra space.
-const letters = {ø:'o', ł:'l', đ:'d', æ:'ae', œ:'oe'}
+const letters = {ø:'o', ł:'l', đ:'d', æ:'ae', œ:'oe', ß:'ss', ς:'σ'}
 const fold = value => text(value) ?
-  // Upper case first, which spells ß as SS.
-  value.toUpperCase().toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[øłđæœ]/g,c=>letters[c])
+  value.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[øłđæœßς]/g,c=>letters[c])
     .replace(/[‘’ʼ]/g,"'").replace(/[\u2010-\u2015\u2212]/g,'-').trim().replace(/\s+/g,' ') : ''
 
 /**

@@ -41,11 +41,12 @@ test('case, accents, apostrophes and spacing are ignored either way', () => {
 })
 
 test('letters and dashes that are not typed on every keyboard are found', () => {
-  for (const [title, search] of [['Søren','soren'], ['Łódź','lodz'], ['Straße','strasse'], ['Cœur','coeur'],
+  for (const [title, search] of [['Søren','soren'], ['Łódź','lodz'], ['Straße','strasse'], ['STRAẞE','strasse'], ['Κωνσταντίνος','κωνσταντινοσ'], ['Cœur','coeur'],
     ['X\u2013Ray','x-ray'], ['Out\u2011patient','out-patient']]) {
     assert.equal(searchPlaces([place('x', title)], {search}).length, 1, title)
     assert.equal(searchPlaces([place('x', search)], {search:title}).length, 1, search)
   }
+  assert.equal(searchPlaces([place('x', 'Κωνσταντίνος')], {search:'κωνς'}).length, 1, 'part of a word typed so far')
 })
 
 test('a category narrows the list with or without text, and clearing both brings every place back', () => {
