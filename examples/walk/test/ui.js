@@ -602,3 +602,45 @@ test('waits, a refresh and a swap are said, and the focus stays on the button th
   assert.equal(await said('finding'),'')
   assert.deepEqual(errors,[])
 })
+
+test('the text follows the size the visitor chose', async t => {
+  const css = await readFile('www/style.css','utf8')
+  // Chrome does not know the text style, so its use on an iPhone is only read here.
+  assert.match(css,/@supports\(font:-apple-system-body\)\{@media\(pointer:coarse\)\{:root\{font:-apple-system-body;/)
+  const browser = await chromium.launch({channel:'chrome'})
+  t.after(() => browser.close())
+  const p = await browser.newPage({viewport:{width:320,height:640},hasTouch:true})
+  p.setDefaultTimeout(3000)
+  await p.route('https://walk.test/**',route => {
+    const {pathname} = new URL(route.request().url())
+    return route.fulfill({path:'www'+(pathname === '/' ? '/index.html' : pathname)})
+  })
+  await p.goto('https://walk.test/')
+  // The size of every element with words of its own. The map's names and the swap symbol keep theirs.
+  const sizes = size => p.evaluate(size => {
+    document.documentElement.style.fontSize = size
+    const fits = document.documentElement.scrollWidth <= innerWidth
+    const found = [...document.querySelectorAll('main *')].filter(e => !e.closest('svg, #swap, option') && e.getClientRects().length &&
+      (e.matches('input[type=search]') || [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) || e.matches('select')))
+      .map(e => [e.id || e.className || e.tagName, /^H[12]$/.test(e.tagName), parseFloat(getComputedStyle(e).fontSize)])
+    document.documentElement.style.fontSize = ''
+    return {fits,found}
+  },size)
+  const check = async (view, expected) => {
+    const [usual, doubled, small] = [await sizes(''), await sizes('34px'), await sizes('12px')]
+    assert(usual.fits && doubled.fits, view+' scrolls sideways')
+    for (const [id,size] of Object.entries(expected)) assert.equal(usual.found.find(([name]) => name === id)?.[2],size,view+' '+id)
+    usual.found.forEach(([name,heading,size],i) => {
+      const now = doubled.found[i][2]
+      if (heading) assert(now > size && now < 2*size, view+' '+name+' '+now)
+      else assert(Math.abs(now - 2*size) < 0.1, view+' '+name+' '+size+' '+now)
+    })
+    for (const [name,,size] of small.found) if (/^(search|category|from$|to$)/.test(name)) assert(size >= 16, name+' '+size)
+  }
+  await check('the plan',{campus:12,from:17,'search-from':16,'category-from':16,'about-from':14,find:17,hint:14})
+  await p.tap('#find')
+  await p.waitForSelector('#start')
+  await check('the overview',{edit:17,title:34,stats:17,key:12,start:17,'zoom-in':17})
+  await p.tap('#start')
+  await check('a step',{position:12,H2:32,length:17,back:17,next:17})
+})
