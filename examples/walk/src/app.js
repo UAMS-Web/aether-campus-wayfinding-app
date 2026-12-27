@@ -77,8 +77,7 @@ async function refresh() {
     put('#loaded',places.length+' places loaded.')
   } catch (error) {
     put('#loaded','')
-    el('#error').hidden = false
-    put('#error',error.message)
+    showError(error)
     put('#reload','Retry loading places')
   } finally {
     loading = false
@@ -173,6 +172,12 @@ function add(parent, tag, value) {
   const node = document.createElement(tag)
   node.textContent = value
   el(parent).append(node)
+  return node
+}
+function showError({message, directoryUrl}) {
+  put('#error',message)
+  if (directoryUrl) Object.assign(add('#error','a','Open the campus directory'),{href:directoryUrl,target:'_blank',rel:'noopener'})
+  el('#error').hidden = false
 }
 el('form').onsubmit = async event => {
   event.preventDefault()
@@ -207,8 +212,7 @@ el('form').onsubmit = async event => {
     map.show(route)
   } catch (error) {
     if (signal.aborted) return
-    el('#error').hidden = false
-    put('#error',error.message)
+    showError(error)
     if (base) put('#find','Try again')
   } finally {
     if (!signal.aborted) {

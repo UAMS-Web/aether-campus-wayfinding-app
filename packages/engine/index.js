@@ -46,20 +46,37 @@
 /** @typedef {{from: string, to: string, stepFree?: boolean}} Trip */
 /** @typedef {(url: URL, options: RequestInit) => Promise<Response>} Request */
 
-/** A failure with a `reason` for code and a `message` for a person. */
+/** A failure with a `reason` for code, a `message` for a person and, when the server gives one, its directory page. */
 export class RouteError extends Error {
   /**
    * @param {string} reason
    * @param {string} message
+   * @param {string | null} [directoryUrl] An absolute web address, or null.
    */
-  constructor(reason, message) {
+  constructor(reason, message, directoryUrl = null) {
     super(message)
     this.reason = reason
+    this.directoryUrl = directoryUrl
   }
 }
 
 /** @type {(value: unknown) => value is string} */
 const text = value => typeof value === 'string' && value.trim().length > 0
+
+/**
+ * An address the server sent, made absolute, or null when it is not a web page's. A person taps it, so nothing else may pass.
+ * @param {unknown} value
+ * @param {URL} from The address that was asked.
+ */
+function webPage(value, from) {
+  if (!text(value)) return null
+  try {
+    const url = new URL(value,from)
+    return ['http:','https:'].includes(url.protocol) ? url.href : null
+  } catch {
+    return null
+  }
+}
 /** @type {(value: any) => boolean} */
 const count = value => Number.isSafeInteger(value) && value >= 0
 /** @type {(point: any) => boolean} */
@@ -113,7 +130,7 @@ export function createEngine({endpoint, request = fetch}) {
         const response = await request(url, {signal})
         const body = await response.json()
         if (body?.status === 'failed' && text(body.reason) && text(body.message))
-          throw new RouteError(body.reason,body.message)
+          throw new RouteError(body.reason,body.message,webPage(body.directory_url,url))
         if (response.ok && body?.status === 'ok' && validRoute(body.route,from,to,stepFree))
           return body.route
       } catch (error) {
@@ -256,7 +273,7 @@ export function createServerEngine({base, request = fetch, timeout = 10000}) {
       }
       const body = await response.json()
       if (body?.version === 1 && body.status === 'failed' && text(body.reason) && text(body.message))
-        throw new RouteError(body.reason,body.message)
+        throw new RouteError(body.reason,body.message,webPage(body.directory_url,url))
       if (limited) throw Error()   // A proxy can send a 429 of its own, in any form.
       if (body?.version !== 1)
         throw new RouteError('version','This server uses an unsupported format. Check the campus settings.')

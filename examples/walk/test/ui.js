@@ -526,6 +526,18 @@ test('search, refresh, retry and walk using real HTTP', async t => {
   await tap('reload')
   await page.waitForSelector('#find:enabled')
   assert(!await page.isVisible('#error'))
+
+  // A failure that names the campus directory links to it. The next one, which names none, does not.
+  let directory_url = '/campus/directory'
+  await page.route(url => url.pathname.endsWith('/route'),route => route.fulfill({status:404,
+    json:{version:1,status:'failed',reason:'no_route',message:'No path.',directory_url}}))
+  await tap('find')
+  await visible('error')
+  assert.match(await page.innerText('#error'),/^No path\.\s+Open the campus directory$/)
+  assert.equal(await page.locator('#error a').evaluate(a => a.href),new URL(directory_url,page.url()).href)
+  directory_url = null
+  await tap('find')
+  await page.waitForFunction(() => document.querySelector('#error').textContent === 'No path.')
 })
 
 test('waits, a refresh and a swap are said, and the focus stays on the button that was tapped', async t => {

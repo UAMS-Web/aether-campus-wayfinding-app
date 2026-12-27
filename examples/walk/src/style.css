@@ -30,6 +30,7 @@ button span{font-size:23px;line-height:1}
 #edit{background:none;color:var(--green);padding-left:0;margin-bottom:22px}
 #stats{font-weight:600;color:#36685a}
 #warnings,#error{padding:18px;border-radius:16px;background:#ffebc5;color:#653d0a;margin:23px 0}
+#error a{display:block;margin-top:10px;padding:10px 0;color:inherit;font-weight:650}
 #ends{margin:24px 0}
 #ends strong{display:block;margin-top:17px}
 #ends p,#warnings p{margin:4px 0 0}
