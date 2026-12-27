@@ -15,6 +15,8 @@ export const campus = {
     place(library,'study','Study spaces','Level 1'),
     place(terrace,'outdoors','Outdoors',null)
   ],
+  // As the server's list of codes sends them. A printed code holds https://example.invalid/campus/at/gate2345
+  anchors:[{code:'gate2345',place:'gate'},{code:'read2345',place:'library'}],
   endpoint:'https://example.invalid/!/aether-campus-wayfinding/route'
 }
 

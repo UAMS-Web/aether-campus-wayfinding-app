@@ -45,10 +45,18 @@ searchPlaces(places, {search: 'level 2', category: 'food'})
 
 `searchPlaces` keeps the places whose title, category and floor together hold every word, ignoring case and accents, with title matches first. Both options may be left out. A place with no category or floor is found by its title. `placeCategory(place)` gives one place's category, or null.
 
+## Scanned codes
+
+```js
+const id = await engine.placeFromCode(scanned, signal)   // with createServerEngine
+```
+
+`scanned` is the text a QR code holds, which is the full address of a page on the same server. The engine downloads the codes in use and matches the last part of the address on the phone, so the server never learns which code was scanned. RouteError gives `foreign_code` for anything that is not an address on that server, before any request, and `unknown_code` for a code that is not in use. The engine reads no camera: the app supplies the text from its own scanner. `placeFromCode(scanned, {server, anchors})` does the same with a list from elsewhere, where `anchors` returns `[{code, place}]`.
+
 ## Walks
 
 Display both entrance details and notes even on step-free walks. RouteError carries reason and message. Unreadable responses produce the unreachable reason. The guide exposes index (zero-based), step and finished (true at the final instruction). Next and back stay within the list.
 
 ## Versioned server
 
-Use `createServerEngine({base})` with an HTTPS action base shared by the places and route services. Loopback HTTP is available for tests. Call `await engine.places(signal)` to fetch the directory, then pass selected IDs to `engine.route` as above. Both methods expect numeric version 1. The default timeout is 10000 ms. Tests may supply a fetch-compatible `request` and a shorter `timeout`. The offline example retains the unversioned local adapter.
+Use `createServerEngine({base})` with an HTTPS action base shared by the places and route services. Loopback HTTP is available for tests. Call `await engine.places(signal)` to fetch the directory, then pass selected IDs to `engine.route` as above. `await engine.anchors(signal)` fetches the codes in use. Every method expects numeric version 1. The default timeout is 10000 ms. Tests may supply a fetch-compatible `request` and a shorter `timeout`. The offline example retains the unversioned local adapter.

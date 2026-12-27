@@ -328,6 +328,87 @@ test('the place chosen follows what is typed, stays when a filter is cleared, an
   assert.equal(await p.textContent('#about-from'), 'Cafes')
 })
 
+test('a scanned code sets the start the same way offline and from a server', async t => {
+  const server = testServer(()=>'Library')
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  t.after(()=>server.close())
+  const local = 'http://127.0.0.1:'+server.address().port
+  const browser = await chromium.launch({channel:'chrome'})
+  t.after(()=>browser.close())
+  for (const site of ['https://walk.test',local]) {
+    const p = await browser.newPage({viewport:{width:320,height:640},hasTouch:true})
+    p.setDefaultTimeout(3000)
+    const asked = []
+    p.on('request',r => asked.push(r.url()))
+    let listed = true
+    if (site !== local) await p.route('**/*',route => {
+      const {pathname} = new URL(route.request().url())
+      return route.fulfill({path:'www'+(pathname === '/' ? '/index.html' : pathname)})
+    })
+    else await p.route('**/anchors',route => listed ? route.continue() : route.abort())
+    // A browser has no scanner, so the button is not offered.
+    await p.goto(site)
+    await p.waitForSelector('#find:enabled')
+    assert(!await p.isVisible('#scan'))
+    await p.addInitScript(() => {
+      window.Capacitor = {Plugins:{CapacitorBarcodeScanner:{scanBarcode:async options => {
+        window.options = options
+        if (window.next.code) throw Object.assign(Error('native'),{code:window.next.code})
+        return {ScanResult:window.next}
+      }}}}
+    })
+    await p.reload()
+    await p.waitForSelector('#find:enabled')
+    const campus = site === local ? local : 'https://example.invalid'
+    const scan = async next => {
+      await p.evaluate(value => { window.next = value },next)
+      await p.tap('#scan')
+      await p.waitForFunction(() => !/Checking/.test(document.querySelector('#scanned').textContent))
+      return p.textContent('#scanned')
+    }
+    const start = () => p.inputValue('#from')
+    assert.equal(await p.getAttribute('#scanned','role'),'status')
+    await p.selectOption('#to','terrace')
+    // A search and a category that hide the place do not stop the scan.
+    await p.fill('#search-from','terrace')
+    await p.selectOption('#category-from','outdoors')
+    assert.equal(await scan(campus+'/campus/at/READ2345'),'Start set to Library.')
+    assert.equal(await start(),'library')
+    assert.equal(await p.textContent('#about-from'),'Study spaces · Level 1')
+    assert.equal(await p.inputValue('#search-from')+await p.inputValue('#category-from')+await p.textContent('#found-from'),'')
+    assert.equal(await p.inputValue('#to'),'terrace')
+    assert.equal(await p.evaluate(() => window.options.hint),0)
+    const box = await p.locator('#scan').boundingBox()
+    assert(box.height >= 44 && box.x + box.width <= 320)
+    for (const [next,words] of [['https://elsewhere.example/campus/at/gate2345',/not from this campus/],['plain text',/not from this campus/],
+      [campus+'/campus/at/cafe2345',/not in use/],[{code:'OS-PLUG-BARC-0007'},/camera is not available.*list/],
+      [{code:'OS-PLUG-BARC-0004'},/could not be scanned/],[{code:'OS-PLUG-BARC-0006'},/^$/]]) {
+      assert.match(await scan(next),words)
+      assert.equal(await p.locator('#scanned.failed').count(),words.test('') ? 0 : 1)
+      assert.equal(await start(),'library')
+    }
+    if (site === local) {
+      listed = false
+      assert.match(await scan(campus+'/campus/at/gate2345'),/Cannot reach/)
+      assert.equal(await start(),'library')
+      listed = true
+    }
+    // The start can still be changed, which clears the message, and the walk still works.
+    assert.equal(await scan(campus+'/campus/at/gate2345'),'Start set to Garden Gate.')
+    await p.selectOption('#from','library')
+    assert.equal(await p.textContent('#scanned'),'')
+    await p.selectOption('#to','gate')
+    assert.match(await scan(campus+'/campus/at/gate2345'),/also your destination/)
+    await p.selectOption('#to','library')
+    await p.tap('#find')
+    await p.waitForSelector('#start')
+    assert.match(await p.innerText('#title'),/Garden Gate → Library/)
+    assert(!asked.some(url => /(gate|read|cafe)2345/i.test(url)),'no request names a code')
+    if (site === local) assert(asked.some(url => url.endsWith('/anchors')))
+    await p.close()
+  }
+})
+
 test('search, refresh, retry and walk using real HTTP', async t => {
   let title = 'Library'
   const server = testServer(()=>{

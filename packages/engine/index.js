@@ -102,7 +102,23 @@ export function searchPlaces(places, {search = '', category = ''} = {}) {
   return ranked.flat()
 }
 
-/** Connect to the versioned places and route endpoints under one action URL. */
+/**
+ * The id of the place a scanned code marks. The value is the full page address a printed code holds, on the
+ * same server as `server`; its last part is the code. `anchors` loads the codes in use as [{code, place}].
+ * The scanned value stays on the phone: an address from elsewhere is refused before the list is loaded.
+ */
+export async function placeFromCode(value, {server, anchors}) {
+  let address
+  try { address = new URL(value) } catch {}
+  if (address?.origin !== new URL(server).origin)
+    throw new RouteError('foreign_code','This code is not from this campus. Choose your start from the list.')
+  const code = address.pathname.split('/').filter(Boolean).at(-1)?.toLowerCase()
+  const match = (await anchors()).find(anchor => anchor.code.toLowerCase() === code)
+  if (!match) throw new RouteError('unknown_code','This code is not in use. Choose your start from the list.')
+  return match.place
+}
+
+/** Connect to the versioned places, codes and route endpoints under one action URL. */
 export function createServerEngine({base, request = fetch, timeout = 10000}) {
   const root = new URL(base)
   const loopback = root.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(root.hostname)
@@ -149,8 +165,17 @@ export function createServerEngine({base, request = fetch, timeout = 10000}) {
     endpoint:new URL('route',root),
     request:async (url,options) => Response.json(await load(url,options))
   })
+  async function anchors(signal) {
+    const {anchors} = await load(new URL('anchors',root),{signal})
+    if (!Array.isArray(anchors) || !anchors.every(a=>text(a?.code) && text(a.place)) ||
+        new Set(anchors.map(a=>a.code.toLowerCase())).size !== anchors.length)
+      throw new RouteError('codes','The list of codes could not be read. Choose your start from the list.')
+    return anchors
+  }
   return {
     ...engine,
+    anchors,
+    placeFromCode:(value,signal) => placeFromCode(value,{server:root,anchors:()=>anchors(signal)}),
     async places(signal) {
       const {places} = await load(new URL('places',root),{signal})
       if (!Array.isArray(places) || !places.every(p=>text(p?.id) && p.id === p.id.trim() && text(p.title)) ||

@@ -1,6 +1,6 @@
 # Aether Walk
 
-A fictional campus walk for testing [the shared engine](../../packages/engine) on both phones. The default build reads bundled files. It draws a fictional campus map from bundled data and uses no live campus service, map service or positioning. It requests no camera, location or Bluetooth access.
+A fictional campus walk for testing [the shared engine](../../packages/engine) on both phones. The default build reads bundled files. It draws a fictional campus map from bundled data and uses no live campus service, map service or positioning. It asks for the camera only when you scan a code, and never for location or Bluetooth.
 
 ## Set up
 
@@ -21,6 +21,7 @@ The optional UI test uses an installed copy of Chrome. It intercepts requests lo
 
 - For iOS run `npx cap open ios`. Select the App scheme and run on a simulator or choose your signing team and connected iPhone. Use your own unique app ID in capacitor.config.json before generating projects for another team.
 - For Android run `npx cap open android` and run on a phone or emulator. To build just the debug installer run `(cd android && ./gradlew assembleDebug)`.
+- `npm run sync` also gives the generated projects what the QR scanner needs: Android 8 as the oldest version, and the words iOS shows when it asks for the camera.
 - After changing source files run `npm run sync` before rebuilding. The native projects and www are generated locally.
 
 ## Try these checks on each phone
@@ -33,7 +34,8 @@ The optional UI test uses an installed copy of Chrome. It intercepts requests lo
 6. On each route, check that the map shows the start (A), the destination (B) and the named entrance. Tap Next and Back and check that the dashed section matches the written step. Try +, −, the arrows, This step and Full route, then drag with one finger and pinch with two.
 7. With VoiceOver or TalkBack on, complete a walk using the written directions and the map buttons.
 8. Under Start, search for part of a name, a category and a floor (`gate`, `outdoors`, `level 1`), then choose a category and clear it. Check that each list and its count are right, that a word nothing matches says so, and that a screen reader speaks the count.
-9. Choose Sun Terrace. Expect a helpful failure. Choose the same place twice and check the message. Switch back to two connected places and confirm the warning clears.
+9. Make a QR code holding `https://example.invalid/campus/at/gate2345` and tap Scan a code where you are. Expect the start to become Garden Gate, and check that you can still change it. `read2345` in place of `gate2345` is the Library. Then try a code ending in `cafe2345` (not in use) and any code from another website. Expect a message each time and the same start as before. Refuse the camera once and check that the list still works. Repeat with a screen reader.
+10. Choose Sun Terrace. Expect a helpful failure. Choose the same place twice and check the message. Switch back to two connected places and confirm the warning clears.
 
 ## Change the sample
 

@@ -1,4 +1,4 @@
-import {createEngine, createServerEngine, directions, placeCategories, placeCategory, searchPlaces} from './engine.js'
+import {createEngine, createServerEngine, directions, placeCategories, placeCategory, placeFromCode, searchPlaces} from './engine.js'
 import {campus, sampleRequest} from './campus.js'
 import {createMap, closures} from './map.js'
 import campusMap from './campus-map.js'
@@ -96,10 +96,56 @@ function reset() {
   el('#error').hidden = true
   el('#trip').hidden = true
   el('#plan').hidden = false
+  scanned('')
   route = guide = null
   map.clear()
 }
 el('form').onchange = reset
+function scanned(words, failed = false) {
+  el('#scanned').classList.toggle('failed',failed)
+  put('#scanned',words)
+}
+// The phone's scanner plugin, which a browser does not have. Capacitor puts it here without a bundler.
+const scanner = window.Capacitor?.Plugins?.CapacitorBarcodeScanner
+let scanning = false
+el('#scan').hidden = !scanner
+el('#scan').onclick = async () => {
+  if (scanning) return
+  scanning = true
+  reset()
+  pending = new AbortController()
+  const {signal} = pending
+  try {
+    // The native method takes every value; 0 is a QR code, 1 the back camera and 3 any orientation.
+    const {ScanResult} = await scanner.scanBarcode({
+      hint:0, cameraDirection:1, scanOrientation:3, scanButton:false, scanText:' ',
+      scanInstructions:'Point the camera at the code.', cancelButtonAccessibilityLabel:'Cancel scan',
+      torchButtonOnAccessibilityLabel:'Light is on', torchButtonOffAccessibilityLabel:'Light is off'
+    })
+    if (signal.aborted) return
+    scanned('Checking the code…')
+    const id = base ? await engine.placeFromCode(ScanResult,signal) :
+      await placeFromCode(ScanResult,{server:campus.endpoint,anchors:async () => campus.anchors})
+    if (signal.aborted) return
+    const place = directory.find(p => p.id === id)
+    if (!place) throw Error('This code marks a place that is not in your list. Refresh places and scan again.')
+    // A search or category left on the start could hide the place.
+    for (const field of ['#search-from','#category-from']) el(field).value = ''
+    put('#found-from','')
+    populate(from)
+    from.value = id
+    describe(from)
+    scanned('Start set to '+place.title+'.'+(to.value === id ? ' It is also your destination, so choose another.' : ''))
+  } catch (error) {
+    if (signal.aborted) return
+    if (error.code === 'OS-PLUG-BARC-0006') return scanned('')   // the visitor closed the scanner
+    if (error.code === 'OS-PLUG-BARC-0007')
+      return scanned('The camera is not available to this app. Allow it in your phone’s settings, or choose your start from the list.',true)
+    scanned(error.code ? 'The code could not be scanned. Try again, or choose your start from the list.' : error.message,true)
+  } finally {
+    scanning = false
+  }
+}
 el('#swap').onclick = () => {
   const [old,destination] = [from,to].map(select => select.value || picked.get(select))
   showPlaces(directory)

@@ -30,6 +30,21 @@ The [places endpoint](https://github.com/UAMS-Web/aether-campus-wayfinding/blob/
 
 On a multisite host, which site's places this URL finds is not established ([#44](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/44)).
 
+### Codes in use
+
+A posted QR code holds the full address of a page on the site, and the last part of that address is its code. GET `/!/aether-campus-wayfinding/anchors` returns `version`, `status` and an `anchors` array of every code in use, read at add-on commit [`30e544a`](https://github.com/UAMS-Web/aether-campus-wayfinding/blob/30e544a11f44219931d3d8255ef1dd883a715a84/src/Http/Controllers/AnchorsController.php). It is on the add-on's `main` and not in `v0.2.0`.
+
+```json
+{"version": 1, "status": "ok", "anchors": [{"code": "ab23cd45", "place": "a1b2c3"}]}
+```
+
+- `code` is in lower case. Compare without regard to case.
+- `place` is the `id` the places endpoint gives.
+- A code that is retired or never existed is left out, so a client cannot tell the two apart.
+- The path before the code is set per site and is not in the response.
+- The one parameter is `site`. A client matches the code itself and never sends it.
+- It has its own limit, with the same number of requests as the route endpoint.
+
 ### Floors are not named
 
 Neither the request nor the answer has a floor, level or building field ([`Route` 65-89][route]). The walkways are outdoors only. See [#66](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/66).
