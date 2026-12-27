@@ -229,3 +229,18 @@ Before this decision the add-on left a feature flagged `closed` out of the graph
 Naming a closure needs a second search over a graph that keeps closed features; its cost is to be measured when built. A closure has no reason or end date to show, because the add-on reads no such field. Whether to show a closure the current route does not avoid is not decided.
 
 The work is tracked in [aether-campus-wayfinding#121](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/121) (the note), [aether-campus-wayfinding#122](https://github.com/UAMS-Web/aether-campus-wayfinding/issues/122) (the response field) and [#23](https://github.com/UAMS-Web/aether-campus-wayfinding-app/issues/23) (the app and the route contract). None needs a wiki change.
+
+## Installing the shared engine (issue #28)
+
+**Accepted 2026-12-26.** Apps in other repositories install a released `@aether/wayfinding` from a file attached to a GitHub release of this repository ([#28](https://github.com/UAMS-Web/aether-campus-wayfinding-app/issues/28)).
+
+One app outside this repository is known to need the engine. Changing the file's address by hand at each update costs it little, and there is no account, login or public name to manage.
+
+| Rejected | Why |
+| --- | --- |
+| Public npm registry | It needs an account and a public name that lasts. |
+| GitHub Packages | Every install needs a login, even though the package is public. |
+
+With a file address, npm offers no version ranges and no update pull requests, so each app moves to a new version on purpose. Look at the npm registry again if another organization starts using the engine; the move changes one line in each app.
+
+The first release is tracked in [#29](https://github.com/UAMS-Web/aether-campus-wayfinding-app/issues/29). It needs no wiki change.
