@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createServerEngine} from '@aether/wayfinding'
+import {createEngine, createServerEngine} from '@aether/wayfinding'
 import {testServer} from '../test-server.js'
 
 test('versioned directory and both walks over local HTTP', async t => {
@@ -38,14 +38,33 @@ test('reject unsupported versions, duplicates and bad servers',async()=>{
   await assert.rejects(createServerEngine({base,request:offline}).places(),{reason:'unreachable'})
 })
 
+test('a failure carries the directory page the server names, only as an absolute web address',async()=>{
+  const failed = (directory_url,version) => async()=>Response.json({version,status:'failed',reason:'no_route',message:'No path.',directory_url},{status:404})
+  for (const [sent,directoryUrl] of [
+    ['https://campus.example/places','https://campus.example/places'],
+    ['/campus/directory','https://example.invalid/campus/directory'],
+    ['campus/directory','https://example.invalid/campus/directory'],
+    [undefined,null],[null,null],[' ',null],[7,null],['http://[',null],
+    ['javascript:alert(1)',null],['data:text/html,x',null],['tel:5550100',null]
+  ]) {
+    const told = {reason:'no_route',message:'No path.',directoryUrl}
+    const client = createServerEngine({base,request:failed(sent,1)})
+    await assert.rejects(client.places(),told)
+    await assert.rejects(client.route({from:'a',to:'b'}),told)
+    await assert.rejects(createEngine({endpoint:base+'route',request:failed(sent)}).route({from:'a',to:'b'}),told)
+  }
+  const offline = createServerEngine({base,request:async()=>{throw Error()}})
+  await assert.rejects(offline.places(),{reason:'unreachable',directoryUrl:null})
+})
+
 test('respect retry delay per endpoint',async()=>{
   let calls = 0
   const client = createServerEngine({base,request:async()=>{
     calls++
-    return Response.json({version:1,status:'failed',reason:'rate_limited',message:'Wait.'},
+    return Response.json({version:1,status:'failed',reason:'rate_limited',message:'Wait.',directory_url:'/places'},
       {status:429,headers:{'Retry-After':'30'}})
   }})
-  for (let i=0;i<2;i++) await assert.rejects(client.places(),{reason:'rate_limited'})
+  for (let i=0;i<2;i++) await assert.rejects(client.places(),{reason:'rate_limited',directoryUrl:'https://example.invalid/places'})
   assert.equal(calls,1)
   await assert.rejects(client.route({from:'a',to:'b'}),{reason:'rate_limited'})
   assert.equal(calls,2)
