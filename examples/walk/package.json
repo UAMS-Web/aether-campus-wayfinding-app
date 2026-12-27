@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.js",
+    "lint": "cd ../.. && node examples/walk/node_modules/eslint/bin/eslint.js --max-warnings 0 --config examples/walk/eslint.config.js .",
+    "types": "tsc",
     "build": "node build.js",
     "sync": "npm run build && cap sync && node native.js",
     "test:ui": "npm run build && node --test test/ui.js",
@@ -18,6 +20,10 @@
   },
   "devDependencies": {
     "@capacitor/cli": "8.7.2",
-    "playwright-core": "1.66.1"
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "playwright-core": "1.66.1",
+    "typescript": "~6.0.3"
   }
 }

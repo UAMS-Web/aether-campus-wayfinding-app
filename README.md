@@ -5,7 +5,9 @@ Try [Aether Walk](examples/walk/README.md) or see the [shared engine](packages/e
 
 ## Checks
 
-Every pull request and push to `main` runs the unit, package and UI tests from `examples/walk`, plus the shared checks on prose and synced files. The check named `CI` passes only when all of them do. macOS is tested after a merge, not on a pull request, so read the run on `main` too, above all before a release.
+Every pull request and push to `main` runs the unit, package and UI tests from `examples/walk`, plus lint, the engine's types and the shared checks on prose and synced files. The check named `CI` passes only when all of them do, and a pull request cannot merge without it. macOS is tested after a merge, not on a pull request, so read the run on `main` too, above all before a release.
+
+In `examples/walk`, `npm run lint` checks the repository's own JavaScript with ESLint's recommended rules, and `npm run types` checks the engine with TypeScript in strict mode. The types are JSDoc comments in the engine's two files, so there is no build step.
 
 ## Release the engine
 

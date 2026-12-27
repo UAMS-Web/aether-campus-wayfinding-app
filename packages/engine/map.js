@@ -1,12 +1,39 @@
 // A campus map drawn as inline SVG from plain data. It holds no campus names, map service or route planning.
 // Positions are [longitude, latitude], as in GeoJSON. Drawing units are meters east and south of the campus origin.
 
+/** @typedef {import('./index.js').Position} Position */
+/** @typedef {import('./index.js').Route} Route */
+/**
+ * A point in drawing units.
+ * @typedef {[number, number]} Point
+ */
+/** @typedef {(position: Position) => Point} Projection */
+/** @typedef {{x: number, y: number, w: number, h: number}} View */
+/** @typedef {{width: number, height: number}} Size */
+/** @typedef {{name: string | null, lines: Position[][], point: Position | null}} Closure */
+/**
+ * A label's `dx` and `dy` move it, in screen pixels. `below` puts a path's name under it.
+ * @typedef {object} Campus
+ * @property {Position} origin
+ * @property {{label?: string, kind: string, ring: Position[]}[]} areas
+ * @property {Way[]} ways
+ * @property {{label?: string, kind: string, at: Position, dx?: number, dy?: number}[]} places
+ */
+/** @typedef {{label?: string, kind: string, line: Position[], below?: boolean, dx?: number}} Way */
+/** @typedef {[left: number, right: number, top: number, bottom: number]} Box */
+/** @typedef {{anchor: string, x: number, y: number, box: Box}} Word */
+
 const SVG = 'http://www.w3.org/2000/svg'
 const SMALLEST = 40   // the narrowest view in meters
 const LARGEST = 2000  // the widest
 const CLOSE = 40    // how far a path's name can be from a route end and still name it
 const NEAR = 200      // how close a route must come to a campus feature to be on that campus
 
+/**
+ * Turn positions into meters east and south of an origin.
+ * @param {Position} origin
+ * @returns {Projection}
+ */
 export function projection([lng0, lat0]) {
   const east = 111320 * Math.cos(lat0 * Math.PI / 180)
   return ([lng, lat]) => [(lng - lng0) * east, (lat0 - lat) * 110574]
@@ -15,11 +42,16 @@ export function projection([lng0, lat0]) {
 /**
  * The part of the route's line each step covers, from the step's `coordinate`
  * index to the next step's. A step without a usable index gets null.
+ * @param {Route} route
+ * @returns {(Position[] | null)[]}
  */
 export function sections(route) {
   const line = route.geometry.coordinates
-  const index = step => Number.isInteger(step?.coordinate) && step.coordinate >= 0 && step.coordinate < line.length
-    ? step.coordinate : null
+  /** @type {(step: import('./index.js').RouteStep) => number | null} */
+  const index = step => {
+    const at = step?.coordinate
+    return at !== undefined && Number.isInteger(at) && at >= 0 && at < line.length ? at : null
+  }
   return route.steps.map((step, i) => {
     const start = index(step)
     if (start === null) return null
@@ -29,18 +61,22 @@ export function sections(route) {
   })
 }
 
+/** @type {(p: any) => p is Position} */
 const isPosition = p => Array.isArray(p) && p.length >= 2 &&
   Number.isFinite(p[0]) && Math.abs(p[0]) <= 180 && Number.isFinite(p[1]) && Math.abs(p[1]) <= 90
+/** @type {(line: any) => line is Position[]} */
 const isLine = line => Array.isArray(line) && line.length > 1 && line.every(isPosition)
 
 /**
  * The closed features the route goes around, from its optional `closures`, each as
  * {name, lines, point}: the lines of a walkway, or the point of a connector or entrance.
  * One that cannot be drawn is left out. The route's own notes still name it.
+ * @param {Pick<Route, 'closures'>} route
+ * @returns {Closure[]}
  */
 export function closures(route) {
   if (!Array.isArray(route?.closures)) return []
-  return route.closures.flatMap(closure => {
+  return route.closures.flatMap(/** @returns {Closure[]} */ closure => {
     const {type, coordinates} = closure?.geometry ?? {}
     const name = typeof closure?.name === 'string' && closure.name.trim() || null
     if (type === 'Point') return isPosition(coordinates) ? [{name, lines: [], point: coordinates}] : []
@@ -51,6 +87,12 @@ export function closures(route) {
 }
 
 // How far along the segment from a to b, as fractions, the view holds it. Null when it does not.
+/**
+ * @param {Point} a
+ * @param {Point} b
+ * @param {View} view
+ * @returns {[number, number] | null}
+ */
 function within([x, y], b, view) {
   const dx = b[0] - x, dy = b[1] - y
   let low = 0, high = 1
@@ -67,8 +109,13 @@ function within([x, y], b, view) {
 /**
  * Points spaced evenly along a line, only those inside the view, so a line far
  * longer than the view costs no more than the part of it on screen.
+ * @param {Point[]} line
+ * @param {number} every
+ * @param {View} view
+ * @returns {Point[]}
  */
 export function spaced(line, every, view) {
+  /** @type {Point[]} */
   const found = []
   let start = 0
   for (const [i, [x, y]] of line.slice(0, -1).entries()) {
@@ -87,7 +134,13 @@ export function spaced(line, every, view) {
   return found
 }
 
-/** The view that holds every point, in the shape of the screen area. */
+/**
+ * The view that holds every point, in the shape of the screen area.
+ * @param {Point[]} points
+ * @param {number} aspect
+ * @param {number} [margin]
+ * @returns {View}
+ */
 export function fitView(points, aspect, margin = 0.27) {
   const xs = points.map(p => p[0]), ys = points.map(p => p[1])
   const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
@@ -98,7 +151,15 @@ export function fitView(points, aspect, margin = 0.27) {
   return {x: (left + right - w) / 2, y: (top + bottom - h) / 2, w, h}
 }
 
-/** Zoom by a factor above 1 to close in, holding the point at fractions (fx, fy) of the view still. */
+/**
+ * Zoom by a factor above 1 to close in, holding the point at fractions (fx, fy) of the view still.
+ * @param {View} view
+ * @param {number} factor
+ * @param {number} [fx]
+ * @param {number} [fy]
+ * @param {number} [widest]
+ * @returns {View}
+ */
 export function zoomView(view, factor, fx = 0.5, fy = 0.5, widest = LARGEST) {
   // A long route can fit wider than the usual limit, and zooming out from it must not zoom in.
   const w = Math.min(Math.max(view.w / factor, Math.min(SMALLEST, view.w)), Math.max(widest, view.w))
@@ -107,6 +168,10 @@ export function zoomView(view, factor, fx = 0.5, fy = 0.5, widest = LARGEST) {
 }
 
 // Distance from a point to a line of one or more positions, in meters.
+/**
+ * @param {Point} point
+ * @param {Point[]} line
+ */
 function gap([px, py], line) {
   return Math.min(...line.map(([ax, ay], i) => {
     const [bx, by] = line[i + 1] ?? line[i]
@@ -125,9 +190,15 @@ const PARALLEL = Math.cos(10 * Math.PI / 180)
  * planned over: points scattered about a path turn its segments too far to count. A stretch shorter than
  * `within` meters, or than half of a shorter line or way, is only a touch. `project` turns positions into
  * meters.
+ * @param {Position[]} line
+ * @param {Position[]} way
+ * @param {number} [within]
+ * @param {Projection} [project]
+ * @returns {Position[][]}
  */
 export function walked(line, way, within = 1, project = point => point) {
   const route = line.map(project), side = way.map(project)
+  /** @param {Point[]} points */
   const segments = points => points.slice(1).flatMap((to, i) => {
     const [x, y] = points[i], length = Math.hypot(to[0] - x, to[1] - y)
     return length ? [{i, x, y, length, ux: (to[0] - x) / length, uy: (to[1] - y) / length}] : []
@@ -141,6 +212,7 @@ export function walked(line, way, within = 1, project = point => point) {
   })
 
   // The distances along the line, in meters from its start, that have the way beside them.
+  /** @type {(axis: 0 | 1) => [number, number]} */
   const reach = axis => [Math.min(...side.map(p => p[axis])) - within, Math.max(...side.map(p => p[axis])) + within]
   const [left, right] = reach(0), [top, bottom] = reach(1)
   const nearby = own.filter(a => {
@@ -164,6 +236,7 @@ export function walked(line, way, within = 1, project = point => point) {
     return high > low ? [[a.start + low, a.start + high]] : []
   })).sort((a, b) => a[0] - b[0])
 
+  /** @type {[number, number][]} */
   const runs = []
   for (const [low, high] of covered) {
     const last = runs.at(-1)
@@ -173,12 +246,14 @@ export function walked(line, way, within = 1, project = point => point) {
 
   const least = Math.min(within, total / 2, ways.reduce((sum, b) => sum + b.length, 0) / 2)
   // The position at a distance along the line, in the line's own coordinates.
+  /** @type {(s: number) => Position} */
   const position = s => {
-    const a = own.find(segment => s <= segment.start + segment.length + 1e-9) ?? own.at(-1)
+    const a = own.find(segment => s <= segment.start + segment.length + 1e-9) ?? own[own.length - 1]
     const t = Math.max(0, Math.min(1, (s - a.start) / a.length))
     if (t < 1e-6) return line[a.i]
     if (t > 1 - 1e-6) return line[a.i + 1]
-    return line[a.i].map((value, axis) => value + (line[a.i + 1][axis] - value) * t)
+    const [x, y] = line[a.i], [toX, toY] = line[a.i + 1]
+    return [x + (toX - x) * t, y + (toY - y) * t]
   }
   return runs.filter(([from, to]) => to - from > least + 1e-6).map(([from, to]) => [
     position(from),
@@ -188,7 +263,12 @@ export function walked(line, way, within = 1, project = point => point) {
 }
 
 // The middle of the longest of the lines, measured along it, and its length. Meters.
+/**
+ * @param {Point[][]} lines
+ * @returns {Point}
+ */
 function halfway(lines) {
+  /** @type {(line: Point[]) => number} */
   const span = line => line.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - line[i][0], y - line[i][1]), 0)
   const line = lines.reduce((best, next) => span(next) > span(best) ? next : best)
   let left = span(line) / 2
@@ -201,6 +281,7 @@ function halfway(lines) {
 }
 
 // Where the word "Closed" can go around its icon, in pixels from it: the text's anchor and the box it fills.
+/** @type {Word[]} */
 const WORDS = [
   {anchor: 'start', x: 13, y: 4, box: [12, 52, -7, 7]},
   {anchor: 'end', x: -13, y: 4, box: [-52, -12, -7, 7]},
@@ -210,19 +291,29 @@ const WORDS = [
 
 // Where a closure's sign goes and which way its word is: the first place that is on screen, clear of the
 // markers at the route's ends and off the route, or the best there is. `places` are in order of preference.
+/**
+ * @param {Point[]} places
+ * @param {View} view
+ * @param {number} px
+ * @param {Point[]} walking
+ */
 function placeSign(places, view, px, walking) {
-  const ends = [walking[0], walking.at(-1)].filter(Boolean)
+  const ends = walking.length ? [walking[0], walking[walking.length - 1]] : []
   // Whether a box around the place, in pixels from it, is in view and clear of both markers.
+  /** @type {(at: Point, box: Box) => boolean} */
   const fits = ([x, y], [left, right, top, bottom]) => {
     const [l, r, t, b] = [x + left * px, x + right * px, y + top * px, y + bottom * px]
     return l >= view.x && r <= view.x + view.w && t >= view.y && b <= view.y + view.h &&
       !ends.some(([ex, ey]) => l < ex + 10 * px && r > ex - 10 * px && t < ey + 10 * px && b > ey - 10 * px)
   }
+  /** @type {(at: Point, box: Box) => boolean} */
   const onRoute = ([x, y], [left, right, top, bottom]) => {
     const box = {x: x + left * px, y: y + top * px, w: (right - left) * px, h: (bottom - top) * px}
     return walking.some((a, i) => walking[i + 1] && within(a, walking[i + 1], box))
   }
-  let best = null, least = Infinity
+  /** @type {{at: Point, word: Word} | null} */
+  let best = null
+  let least = Infinity
   for (const at of places) {
     const icon = (fits(at, [-10, 10, -10, 10]) ? 0 : 4) + (walking.length && gap(at, walking) < 12 * px ? 1 : 0)
     for (const word of WORDS) {
@@ -235,30 +326,51 @@ function placeSign(places, view, px, walking) {
 }
 
 // Whether two segments cross each other, which no distance from their ends shows.
+/**
+ * @param {Point} a
+ * @param {Point} b
+ * @param {Point} c
+ * @param {Point} d
+ */
 function cross(a, b, c, d) {
+  /** @type {(p: Point, q: Point, r: Point) => number} */
   const side = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]))
   return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0
 }
 
-/** Whether the line and any of the shapes pass within a distance of each other. Meters. */
+/**
+ * Whether the line and any of the shapes pass within a distance of each other. Meters.
+ * @param {Point[]} line
+ * @param {Point[][]} shapes
+ * @param {number} [within]
+ */
 export function comesNear(line, shapes, within = NEAR) {
   return shapes.some(shape => line.some(point => gap(point, shape) < within) || shape.some(point => gap(point, line) < within) ||
     line.slice(1).some((end, i) => shape.slice(1).some((to, j) => cross(line[i], end, shape[j], to))))
 }
 
-/** Give the view a new screen size, keeping its center and scale. */
+/**
+ * Give the view a new screen size, keeping its center and scale.
+ * @param {View} view
+ * @param {Size} from
+ * @param {Size} to
+ * @returns {View}
+ */
 export function resizeView(view, from, to) {
   const scale = view.w / from.width
   const w = scale * to.width, h = scale * to.height
   return {x: view.x + (view.w - w) / 2, y: view.y + (view.h - h) / 2, w, h}
 }
 
-/** Move the view by fractions of its own size. */
+/**
+ * Move the view by fractions of its own size.
+ * @type {(view: View, dx: number, dy: number) => View}
+ */
 export const panView = (view, dx, dy) => ({...view, x: view.x + view.w * dx, y: view.y + view.h * dy})
 
 // What each class looks like until a page's CSS says otherwise, which any rule does: these are written as
 // attributes, not styles. Where an element has two of the classes, the later one here wins.
-const COLORS = Object.entries({
+const COLORS = Object.entries(/** @type {Record<string, Record<string, string>>} */ ({
   'map-area': {fill: '#dcd8c8'},
   'map-building': {fill: '#cdbf9f'},
   'map-garden': {fill: '#b9dba4'},
@@ -283,23 +395,46 @@ const COLORS = Object.entries({
   'map-closed-label': {fill: '#a3141b', 'font-weight': '800'},
   'map-letter': {fill: '#ffffff', 'font-weight': '800'},
   'map-entrance': {fill: '#8a3d0c', 'font-weight': '800'},
-})
+}))
 
 /**
- * @param svg an svg element with a size and a background set by CSS
- * @param campus {origin, areas: [{label, kind, ring}], ways: [{label, kind, line}], places: [{label, kind, at}]}
+ * Draw the campus and a route on it.
+ * @param {SVGSVGElement} svg An svg element with a size and a background set by CSS.
+ * @param {Campus} campus
  */
 export function createMap(svg, campus) {
   const project = projection(campus.origin)
-  let route = null, parts = [], current = null, view = null, drawn = null
-  let over = []               // where the route runs along stairs and ramps, found once for each route
-  let closed = []             // the closures the route goes around, in drawing units
-  let framed = null           // what the view was fitted to, until the visitor moves it
+  /** @type {Route | null} */
+  let route = null
+  /** @type {(Position[] | null)[]} */
+  let parts = []
+  /** @type {number | null} */
+  let current = null
+  /** @type {View | null} */
+  let view = null
+  /** @type {Size | null} */
+  let drawn = null
+  /**
+   * Where the route runs along stairs and ramps, found once for each route.
+   * @type {Way[]}
+   */
+  let over = []
+  /**
+   * The closures the route goes around, in drawing units.
+   * @type {{name: string | null, lines: Point[][], at: Point}[]}
+   */
+  let closed = []
+  /**
+   * What the view was fitted to, until the visitor moves it.
+   * @type {Point[] | null}
+   */
+  let framed = null
   const size = () => ({width: svg.clientWidth || 320, height: svg.clientHeight || 300})
   const shapes = () => [
     ...campus.areas.map(a => [...a.ring, a.ring[0]]), ...campus.ways.map(w => w.line), ...campus.places.map(p => [p.at])
   ].map(shape => shape.map(project))
 
+  /** @param {Point[]} positions */
   function fit(positions) {
     const {width, height} = size()
     framed = positions
@@ -314,10 +449,15 @@ export function createMap(svg, campus) {
     return route ? Math.max(LARGEST, fitView(route.geometry.coordinates.map(project), width / height).w) : LARGEST
   }
 
+  /**
+   * @param {string} name
+   * @param {{class: string, [attribute: string]: string | number}} attributes
+   * @param {string} [text]
+   */
   function node(name, attributes, text) {
     const element = document.createElementNS(SVG, name), classes = attributes.class.split(' ')
     for (const [name, colors] of COLORS) if (classes.includes(name)) attributes = {...attributes, ...colors}
-    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value)
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value))
     if (text !== undefined) element.textContent = text
     svg.append(element)
     return element
@@ -340,11 +480,14 @@ export function createMap(svg, campus) {
     const local = onCampus() ? campus : {areas: [], ways: [], places: []}
     svg.setAttribute('viewBox', [view.x, view.y, view.w, view.h].join(' '))
     svg.replaceChildren()
+    /** @type {(line: Position[]) => string} */
     const points = line => line.map(p => project(p).join(',')).join(' ')
+    /** @type {(line: Position[], cls: string, width: number, extra?: Record<string, string | number>) => SVGElement} */
     const stroke = (line, cls, width, extra = {}) => node('polyline', {
       class: cls, points: points(line), fill: 'none', 'stroke-width': width * px,
       'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...extra
     })
+    /** @type {(at: Position, text: string, cls: string, dy?: number, dx?: number) => void} */
     const label = (at, text, cls, dy = 0, dx = 0) => {
       const [x, y] = project(at)
       node('text', {
@@ -352,9 +495,14 @@ export function createMap(svg, campus) {
         'stroke-width': 3 * px, 'text-anchor': 'middle'
       }, text)
     }
-    const middle = positions => [0, 1].map(i => positions.reduce((sum, p) => sum + p[i], 0) / positions.length)
+    /** @type {(positions: Position[]) => Position} */
+    const middle = positions => {
+      const mean = (/** @type {0 | 1} */ i) => positions.reduce((sum, p) => sum + p[i], 0) / positions.length
+      return [mean(0), mean(1)]
+    }
 
     // Stairs carry cross bars and ramps dots, so neither is told apart by color alone.
+    /** @type {(way: Way, cls: string, width: number) => void} */
     const mark = (way, cls, width) => {
       if (way.kind === 'stairs') stroke(way.line, 'map-stairs' + cls, width, {'stroke-dasharray': [2 * px, 4 * px].join(' '), 'stroke-linecap': 'butt'})
       if (way.kind === 'ramp') stroke(way.line, 'map-ramp' + cls, 3, {'stroke-dasharray': [0, 7 * px].join(' ')})
@@ -396,18 +544,23 @@ export function createMap(svg, campus) {
     // A closure comes with the route, so it is drawn even where the campus is not. Crosses, an icon and
     // a word mark it, so it is told apart from stairs and ramps without color.
     const walking = route ? route.geometry.coordinates.map(project) : []
+    /** @type {{at: Point, word: Word}[]} */
     const signs = []
+    const shown = view
     for (const {lines, at} of closed) {
-      const [mx, my] = at, off = ([x, y]) => Math.hypot(x - mx, y - my)
+      const [mx, my] = at, off = (/** @type {Point} */ [x, y]) => Math.hypot(x - mx, y - my)
       // None on the way being walked.
-      const spots = lines.map(line => spaced(line, 15 * px, view).filter(spot => gap(spot, walking) > 5 * px))
+      const spots = lines.map(line => spaced(line, 15 * px, shown).filter(spot => gap(spot, walking) > 5 * px))
+      /** @type {Point[]} */
       const places = lines.length ? [at, ...spots.flat().sort((p, q) => off(p) - off(q))] :
-        [[0, 0], [22, 0], [-22, 0], [0, 22], [0, -22]].map(([dx, dy]) => [mx + dx * px, my + dy * px])
-      const sign = placeSign(places, view, px, walking), [x, y] = sign.at
+        [[0, 0], [22, 0], [-22, 0], [0, 22], [0, -22]].map(([dx, dy]) => /** @type {Point} */ ([mx + dx * px, my + dy * px]))
+      const sign = placeSign(places, view, px, walking)
+      if (!sign) continue   // only for a list with no places, and there is always one
+      const [x, y] = sign.at
       signs.push(sign)
       const arm = 4 * px
       // Nor behind the icon and the word, which would be hard to read over them.
-      const clear = ([cx, cy]) => [[-10, 10, -10, 10], sign.word.box].every(([left, right, top, bottom]) =>
+      const clear = (/** @type {Point} */ [cx, cy]) => [[-10, 10, -10, 10], sign.word.box].every(([left, right, top, bottom]) =>
         cx + arm <= x + left * px || cx - arm >= x + right * px || cy + arm <= y + top * px || cy - arm >= y + bottom * px)
       for (const spot of spots) {
         const crosses = spot.filter(clear).map(([cx, cy]) =>
@@ -428,21 +581,24 @@ export function createMap(svg, campus) {
     }, 'Closed')
 
     if (route) {
-      const line = route.geometry.coordinates
-      const [sx, sy] = project(line[0]), [ex, ey] = project(line.at(-1))
+      const line = route.geometry.coordinates, start = line[0], finish = line[line.length - 1]
+      const [sx, sy] = project(start), [ex, ey] = project(finish)
       node('circle', {class: 'map-start', cx: sx, cy: sy, r: 9 * px, 'stroke-width': 2 * px})
-      label(line[0], 'A', 'map-letter', 4)
+      label(start, 'A', 'map-letter', 4)
       node('rect', {class: 'map-end', x: ex - 9 * px, y: ey - 9 * px, width: 18 * px, height: 18 * px, 'stroke-width': 2 * px})
-      label(line.at(-1), 'B', 'map-letter', 4)
+      label(finish, 'B', 'map-letter', 4)
       // An end with no named entrance already has its place label, unless this campus is not drawn.
       const labeled = new Set([...local.areas, ...local.places].map(feature => feature.label))
       // A path is named at its middle, which counts only when that is close to the end in question.
+      /** @type {(a: Position, b: Position) => boolean} */
       const close = (a, b) => { const [ax, ay] = project(a), [bx, by] = project(b); return Math.hypot(ax - bx, ay - by) < CLOSE }
+      /** @type {(end: Route['from'], at: Position) => boolean} */
       const named = (end, at) => labeled.has(end.title) || local.ways.some(way => way.label === end.title && close(middle(way.line), at))
+      /** @type {(end: Route['from'], at: Position) => string} */
       const name = (end, at) => end.entrance || (named(end, at) ? '' : end.title)
-      const from = name(route.from, line[0]), to = name(route.to, line.at(-1))
-      if (from) label(line[0], from, 'map-label map-entrance map-from', 38)
-      if (to) label(line.at(-1), to, 'map-label map-entrance map-to', 25)
+      const from = name(route.from, start), to = name(route.to, finish)
+      if (from) label(start, from, 'map-label map-entrance map-from', 38)
+      if (to) label(finish, to, 'map-label map-entrance map-to', 25)
     }
   }
 
@@ -456,6 +612,7 @@ export function createMap(svg, campus) {
   }
 
   // Drag with one finger or the mouse, pinch with two.
+  /** @type {Map<number, {x: number, y: number}>} */
   const pointers = new Map()
   const spread = () => {
     const [a, b] = [...pointers.values()]
@@ -483,11 +640,12 @@ export function createMap(svg, campus) {
     }
     draw()
   })
-  for (const name of ['pointerup', 'pointercancel']) svg.addEventListener(name, event => pointers.delete(event.pointerId))
+  for (const name of /** @type {const} */ (['pointerup', 'pointercancel'])) svg.addEventListener(name, event => pointers.delete(event.pointerId))
 
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => draw()).observe(svg)
 
   return {
+    /** @param {Route} next */
     show(next) {
       route = next
       parts = sections(next)
@@ -510,6 +668,7 @@ export function createMap(svg, campus) {
       svg.replaceChildren()
       describe()
     },
+    /** @param {number | null} index */
     highlight(index) {
       current = index
       describe()
@@ -521,11 +680,17 @@ export function createMap(svg, campus) {
       if (part) fit(part.map(project))
     },
     canFitStep: () => current !== null && Boolean(parts[current]),
+    /** @param {number} factor */
     zoom(factor) {
-      const next = view && zoomView(view, factor, 0.5, 0.5, widest())
+      if (!view) return
+      const next = zoomView(view, factor, 0.5, 0.5, widest())
       // A zoom already at its limit moves nothing, so the view still counts as fitted.
-      if (next && Math.abs(next.w - view.w) > 1e-6) { framed = null; view = next; draw() }
+      if (Math.abs(next.w - view.w) > 1e-6) { framed = null; view = next; draw() }
     },
+    /**
+     * @param {number} dx
+     * @param {number} dy
+     */
     pan(dx, dy) { if (view) { framed = null; view = panView(view, dx, dy); draw() } }
   }
 }

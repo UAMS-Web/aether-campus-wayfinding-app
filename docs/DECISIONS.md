@@ -244,3 +244,16 @@ One app outside this repository is known to need the engine. Changing the file's
 With a file address, npm offers no version ranges and no update pull requests, so each app moves to a new version on purpose. npm 12 also refuses to install from an address unless the project's `.npmrc` allows it (`allow-remote=root`), so each app needs that one line. Look at the npm registry again if another organization starts using the engine; the move changes one line in each app.
 
 The first release is tracked in [#29](https://github.com/UAMS-Web/aether-campus-wayfinding-app/issues/29). It needs no wiki change.
+
+## Checks on the engine's code and on merges (issues #41 and #42)
+
+**Accepted 2026-12-26.** The engine is type checked with TypeScript in strict mode, the repository's own JavaScript is linted with ESLint's recommended rules ([#42](https://github.com/UAMS-Web/aether-campus-wayfinding-app/issues/42)), and `main` takes only pull requests whose required checks pass ([#41](https://github.com/UAMS-Web/aether-campus-wayfinding-app/issues/41)).
+
+Other apps rely on what the engine's functions take and return, which only the tests held before. The four packages (`typescript`, `eslint`, `@eslint/js`, `globals`) are development dependencies of `examples/walk`, so no app that installs the engine receives them.
+
+| Rejected | Why |
+| --- | --- |
+| The full shared JavaScript standard | Its other tools mostly guard formatting, size and licenses, which matter little for two files with no dependencies, and its formatter would rewrite nearly every file. |
+| Requiring pull requests but not passing checks | It leaves out what the checks were added for. |
+
+The merge rules are the organization's shared ones, turned on by two properties of this repository (`ruleset_family` and `required_checks`). It needs no wiki change.
