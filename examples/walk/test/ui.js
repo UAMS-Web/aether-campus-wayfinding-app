@@ -342,12 +342,13 @@ test('a scanned code sets the start the same way offline and from a server', asy
     p.setDefaultTimeout(3000)
     const asked = []
     p.on('request',r => asked.push(r.url()))
-    let listed = true
+    let listed = true, failure
     if (site !== local) await p.route('**/*',route => {
       const {pathname} = new URL(route.request().url())
       return route.fulfill({path:'www'+(pathname === '/' ? '/index.html' : pathname)})
     })
-    else await p.route('**/anchors',route => listed ? route.continue() : route.abort())
+    else await p.route('**/anchors',route =>
+      failure ? route.fulfill({status:503,json:failure}) : listed ? route.continue() : route.abort())
     // A browser has no scanner, so the button is not offered.
     await p.goto(site)
     await p.waitForSelector('#find:enabled')
@@ -397,6 +398,10 @@ test('a scanned code sets the start the same way offline and from a server', asy
       listed = false
       assert.match(await scan(campus+'/campus/at/gate2345'),/Cannot reach/)
       assert.equal(await start(),'library')
+      failure = {version:1,status:'failed',reason:'unavailable',message:'Codes are off.',directory_url:'/campus/directory'}
+      assert.match(await scan(campus+'/campus/at/gate2345'),/^Codes are off\.Open the campus directory$/)
+      assert.equal(await p.locator('#scanned a').evaluate(a => a.href),local+'/campus/directory')
+      failure = null
       listed = true
     }
     // The start can still be changed, which clears the message, and the walk still works.
@@ -526,6 +531,18 @@ test('search, refresh, retry and walk using real HTTP', async t => {
   await tap('reload')
   await page.waitForSelector('#find:enabled')
   assert(!await page.isVisible('#error'))
+
+  // A failure that names the campus directory links to it. The next one, which names none, does not.
+  let directory_url = '/campus/directory'
+  await page.route(url => url.pathname.endsWith('/route'),route => route.fulfill({status:404,
+    json:{version:1,status:'failed',reason:'no_route',message:'No path.',directory_url}}))
+  await tap('find')
+  await visible('error')
+  assert.match(await page.innerText('#error'),/^No path\.\s+Open the campus directory$/)
+  assert.equal(await page.locator('#error a').evaluate(a => a.href),new URL(directory_url,page.url()).href)
+  directory_url = null
+  await tap('find')
+  await page.waitForFunction(() => document.querySelector('#error').textContent === 'No path.')
 })
 
 test('waits, a refresh and a swap are said, and the focus stays on the button that was tapped', async t => {

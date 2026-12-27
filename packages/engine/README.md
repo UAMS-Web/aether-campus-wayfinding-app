@@ -96,7 +96,7 @@ const id = await engine.placeFromCode(scanned, signal)   // with createServerEng
 
 ## Walks
 
-Display both entrance details and notes even on step-free walks. RouteError carries reason and message. Unreadable responses produce the unreachable reason. The guide exposes index (zero-based), step and finished (true at the final instruction). Next and back stay within the list.
+Display both entrance details and notes even on step-free walks. RouteError carries reason, message and directoryUrl. `directoryUrl` is the address of the campus's own place directory, when the server sends one with the failure. It is always absolute and starts with `http:` or `https:`. It is null when the server sends none or any other kind of address. Show it as a link beside the message, so a visitor can still look the place up. Unreadable responses produce the unreachable reason. The guide exposes index (zero-based), step and finished (true at the final instruction). Next and back stay within the list.
 
 ## Versioned server
 
