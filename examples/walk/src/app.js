@@ -82,8 +82,7 @@ async function refresh() {
     put('#loaded',places.length+' places loaded.')
   } catch (error) {
     put('#loaded','')
-    el('#error').hidden = false
-    put('#error',error.message)
+    showError(error)
     put('#reload','Retry loading places')
   } finally {
     loading = false
@@ -159,6 +158,7 @@ el('#scan').onclick = async () => {
     if (error.code === 'OS-PLUG-BARC-0007')
       return scanned('The camera is not available to this app. Allow it in your phone’s settings, or choose your start from the list.',true)
     scanned(error.code ? 'The code could not be scanned. Try again, or choose your start from the list.' : error.message,true)
+    linkDirectory('#scanned',error)
   } finally {
     scan = null
   }
@@ -178,6 +178,15 @@ function add(parent, tag, value) {
   const node = document.createElement(tag)
   node.textContent = value
   el(parent).append(node)
+  return node
+}
+function linkDirectory(parent, {directoryUrl}) {
+  if (directoryUrl) Object.assign(add(parent,'a','Open the campus directory'),{href:directoryUrl,target:'_blank',rel:'noopener'})
+}
+function showError(error) {
+  put('#error',error.message)
+  linkDirectory('#error',error)
+  el('#error').hidden = false
 }
 el('form').onsubmit = async event => {
   event.preventDefault()
@@ -212,8 +221,7 @@ el('form').onsubmit = async event => {
     map.show(route)
   } catch (error) {
     if (signal.aborted) return
-    el('#error').hidden = false
-    put('#error',error.message)
+    showError(error)
     if (base) name('#find','Try again','Try again')
   } finally {
     if (!signal.aborted) {
