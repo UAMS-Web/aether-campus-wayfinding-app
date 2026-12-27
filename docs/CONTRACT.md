@@ -32,7 +32,7 @@ On a multisite host, which site's places this URL finds is not established ([#44
 
 ### Codes in use
 
-A posted QR code holds the full address of a page on the site, and the last part of that address is its code. GET `/!/aether-campus-wayfinding/anchors` returns `version`, `status` and an `anchors` array of every code in use, read at add-on commit [`30e544a`](https://github.com/UAMS-Web/aether-campus-wayfinding/blob/30e544a11f44219931d3d8255ef1dd883a715a84/src/Http/Controllers/AnchorsController.php). It is on the add-on's `main` and not in `v0.2.0`.
+A posted QR code holds the full address of a page on the site, and the last part of that address is its code. GET `/!/aether-campus-wayfinding/anchors` returns `version`, `status` and an `anchors` array of every code in use, read at add-on commit [`30e544a`](https://github.com/UAMS-Web/aether-campus-wayfinding/blob/30e544a11f44219931d3d8255ef1dd883a715a84/src/Http/Controllers/AnchorsController.php). A site needs add-on `v0.3.0` or later to serve it.
 
 ```json
 {"version": 1, "status": "ok", "anchors": [{"code": "ab23cd45", "place": "a1b2c3"}]}
