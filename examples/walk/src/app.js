@@ -7,11 +7,6 @@ const base = document.querySelector('meta[name="campus-api"]')?.content
 const engine = base ? createServerEngine({base}) : createEngine({endpoint:campus.endpoint, request:sampleRequest})
 const el = selector => document.querySelector(selector)
 const put = (selector, value) => { el(selector).textContent = value }
-// A screen reader reads an arrow aloud, so text that holds one gets a name without it.
-function name(selector, words, spoken) {
-  put(selector,words)
-  el(selector).setAttribute('aria-label',spoken)
-}
 const from = el('#from'), to = el('#to'), free = el('#free')
 let guide, route, pending, scan, loading = false   // pending and scan stop a request and a scan under way
 const map = createMap(el('#map'), campusMap)
@@ -111,7 +106,7 @@ function reset(keepScan = false) {
     scan?.abort()
     scanned('')
   }
-  if (base) name('#find','Show directions →','Show directions')
+  if (base) put('#find','Show directions →')
   el('#error').hidden = true
   el('#trip').hidden = true
   el('#plan').hidden = false
@@ -194,7 +189,7 @@ el('form').onsubmit = async event => {
     route = result
     guide = directions(route)
     put('#kind',route.step_free ? 'Step-free walk' : 'Standard walk')
-    name('#title',route.from.title+' → '+route.to.title,route.from.title+' to '+route.to.title)
+    put('#title',route.from.title+' → '+route.to.title)
     put('#stats',route.distance+' m  ·  '+Math.ceil(route.duration/60)+' min  ·  '+route.steps.length+' steps')
     el('#warnings').replaceChildren()
     el('#warnings').hidden = !route.notes.length
@@ -214,7 +209,7 @@ el('form').onsubmit = async event => {
     if (signal.aborted) return
     el('#error').hidden = false
     put('#error',error.message)
-    if (base) name('#find','Try again','Try again')
+    if (base) put('#find','Try again')
   } finally {
     if (!signal.aborted) {
       pending = null
@@ -237,7 +232,7 @@ function render() {
   put('#position','Step '+(guide.index + 1)+' of '+route.steps.length)
   put('h2',guide.step.instruction)
   put('#length',guide.step.meters ? guide.step.meters+' m' : guide.finished ? 'Destination' : 'Starting point')
-  name('#next',...(guide.finished ? ['Finish','Finish'] : ['Next →','Next']))
+  put('#next',guide.finished ? 'Finish' : 'Next →')
   map.highlight(guide.index)
   el('#fit-step').hidden = !map.canFitStep()
   el('article').focus()
