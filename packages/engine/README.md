@@ -69,9 +69,11 @@ map.clear()
 The map comes with its own colors. Any CSS rule for one of these classes replaces them, such as `.map-route{stroke:navy}`:
 
 - Campus: `map-area` and `map-<kind>` for each area's `kind`, `map-way`, `map-stairs`, `map-ramp`, `map-fountain`, `map-label`, `map-way-label`
-- Route: `map-casing`, `map-route`, `map-over` (stairs and ramps on the route), `map-start`, `map-end`, `map-letter`, `map-entrance`
+- Route: `map-casing`, `map-route`, `map-over` (stairs and ramps on the route), `map-start`, `map-end`, `map-letter`, `map-entrance` (the names at both ends), `map-from`, `map-to`
 - Current step: `map-current`, `map-current-dash`, `map-current-point`
 - Closures: `map-closed`, `map-closed-crosses`, `map-closed-icon`, `map-closed-bar`, `map-closed-label`
+
+Some marks have two or three of these classes. A rule for `map-area` reaches every kind of area, one for `map-stairs` or `map-ramp` also reaches `map-over`, and one for `map-label` reaches every name on the map, so add a rule for the more particular class after it where that should differ.
 
 ## Places
 

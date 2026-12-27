@@ -378,9 +378,10 @@ test('the map names all six places and the sample walks follow its paths', async
 
 test('without any page CSS every mark has its color, and the engine README lists each class', async () => {
   const readme = await readFile(new URL('../../../packages/engine/README.md', import.meta.url), 'utf8')
-  const svg = drawing(), map = createMap(svg, campusMap), drawn = new Set()
+  const areas = [...campusMap.areas, {label:'Quad', kind:'plaza', ring:[at(300,0), at(320,0), at(320,20)]}]
+  const svg = drawing(), map = createMap(svg, {...campusMap, areas}), drawn = new Set()
   // Down the stairs in two steps, the second a single point, past a closed path.
-  const trip = {...walk({title:'Library'}, at(0,0), at(80,0), at(180,0), at(180,60)), steps:[{coordinate:0},{coordinate:3}],
+  const trip = {...walk({title:'Library', entrance:'South doors'}, at(0,0), at(80,0), at(180,0), at(180,60)), steps:[{coordinate:0},{coordinate:3}],
     closures:[{name:'East Ramp', geometry:{type:'LineString', coordinates:[at(80,60), at(180,60)]}}]}
   const paint = value => value !== undefined && value !== 'none'
   const check = () => {
@@ -394,9 +395,11 @@ test('without any page CSS every mark has its color, and the engine README lists
   for (const step of [0,1]) { map.highlight(step); check() }
   assert.equal(svg.named('map-route')[0].attributes.stroke, '#124c41')
   // Of two classes on one mark, the more particular one decides.
-  assert.equal(svg.named('map-over')[0].attributes.stroke, '#ffffff')
-  assert.equal(svg.named('map-closed-label')[0].attributes.fill, '#a3141b')
-  assert(drawn.size > 20, [...drawn].join(' '))
-  const kinds = campusMap.areas.map(area => 'map-' + area.kind)
+  for (const [cls, key, value] of [['map-over','stroke','#ffffff'], ['map-closed-label','fill','#a3141b'], ['map-entrance','fill','#8a3d0c'],
+    ['map-way-label','font-weight','450'], ['map-building','fill','#cdbf9f'], ['map-garden','fill','#b9dba4'], ['map-plaza','fill','#dcd8c8']])
+    assert.equal(svg.named(cls)[0].attributes[key], value, cls)
+  map.show(walk({title:'Library'}, at(5000,0), at(5100,0))); check()
+  assert(drawn.has('map-from') && drawn.has('map-to'))
+  const kinds = areas.map(area => 'map-' + area.kind)
   for (const cls of drawn) assert(kinds.includes(cls) || readme.includes('`' + cls + '`'), cls + ' is not in the README')
 })
