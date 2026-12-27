@@ -56,7 +56,7 @@ test('the phone projects get what the scanner needs, once', () => {
   assert.equal(androidVersions('minSdkVersion = 28'),'minSdkVersion = 28')
   assert.throws(() => androidVersions('ext {}'))
   const optional = androidManifest('<manifest>\n    <application>\n    </application>\n</manifest>\n')
-  assert.match(optional,/<\/application>\n    <uses-feature android:name="android.hardware.camera" android:required="false" \/>\n<\/manifest>/)
+  assert.match(optional,/<\/application>\n {4}<uses-feature android:name="android.hardware.camera" android:required="false" \/>\n<\/manifest>/)
   assert.equal(androidManifest(optional),optional)
   assert.throws(() => androidManifest(''))
   const plist = '<plist version="1.0">\n<dict>\n\t<key>A</key>\n\t<dict>\n\t</dict>\n</dict>\n</plist>\n'

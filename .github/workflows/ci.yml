@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   # Synced files, emoji and em dashes. The chain's JavaScript jobs install at the repository root,
-  # and the npm project here is in examples/walk, so the tests are the two jobs below.
+  # and the npm project here is in examples/walk, so its lint, types and tests are the jobs below.
   checks:
     uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@f3297abb1ce229ec77feb315c2c70fee135fda77 # v0.39.6
     with:
@@ -26,6 +26,24 @@ jobs:
       pest: false
       mutate: false
       changed-tests: false
+
+  code:
+    name: Lint and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: examples/walk
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run lint
+      # Shown even when the lint fails.
+      - if: always()
+        run: npm run types
 
   # The package install test is one of these. Each system matters to it: Windows checks files out with
   # other line endings, and npm runs through a different shell. macOS runs after a merge and by hand, not on
@@ -73,7 +91,7 @@ jobs:
 
   ci:
     name: CI
-    needs: [checks, unit, ui]
+    needs: [checks, code, unit, ui]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -83,4 +101,4 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "Needed job results: $RESULTS"
-          [ "$RESULTS" = "success success success" ]
+          [ "$RESULTS" = "success success success success" ]
