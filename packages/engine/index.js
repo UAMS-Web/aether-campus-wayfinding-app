@@ -108,9 +108,10 @@ export function searchPlaces(places, {search = '', category = ''} = {}) {
  * The scanned value stays on the phone: an address from elsewhere is refused before the list is loaded.
  */
 export async function placeFromCode(value, {server, anchors}) {
+  const {origin, protocol} = new URL(server)
   let address
   try { address = new URL(value) } catch {}
-  if (address?.origin !== new URL(server).origin)
+  if (address?.origin !== origin || address.protocol !== protocol || address.username || address.password)
     throw new RouteError('foreign_code','This code is not from this campus. Choose your start from the list.')
   const code = address.pathname.split('/').filter(Boolean).at(-1)?.toLowerCase()
   const match = (await anchors()).find(anchor => anchor.code.toLowerCase() === code)

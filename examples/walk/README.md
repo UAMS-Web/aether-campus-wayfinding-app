@@ -21,7 +21,7 @@ The optional UI test uses an installed copy of Chrome. It intercepts requests lo
 
 - For iOS run `npx cap open ios`. Select the App scheme and run on a simulator or choose your signing team and connected iPhone. Use your own unique app ID in capacitor.config.json before generating projects for another team.
 - For Android run `npx cap open android` and run on a phone or emulator. To build just the debug installer run `(cd android && ./gradlew assembleDebug)`.
-- `npm run sync` also gives the generated projects what the QR scanner needs: Android 8 as the oldest version, and the words iOS shows when it asks for the camera.
+- `npm run sync` also gives the generated projects what the QR scanner needs: Android 8 as the oldest version, a camera that is optional, and the words iOS shows when it asks for the camera.
 - After changing source files run `npm run sync` before rebuilding. The native projects and www are generated locally.
 
 ## Try these checks on each phone

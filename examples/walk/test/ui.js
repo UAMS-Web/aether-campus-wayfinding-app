@@ -285,6 +285,7 @@ test('the place chosen follows what is typed, stays when a filter is cleared, an
   const all = [place('gate','Garden Gate','Outdoors'), place('shop','Campus Shop','Cafes'), place('cafe','Old Cafe','Cafes'),
     place('desk1','Desk 1','Help','Level 3'), place('desk','Desk','Help','Level 1')]
   let places = all, release
+  const held = new Promise(resolve => { release = resolve })
   const server = testServer(()=>'Library')
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
   t.after(()=>server.close())
@@ -293,7 +294,7 @@ test('the place chosen follows what is typed, stays when a filter is cleared, an
   const p = await browser.newPage({viewport:{width:360,height:760},hasTouch:true})
   p.setDefaultTimeout(3000)
   await p.route('**/places',route => route.fulfill({json:{version:1,status:'ok',places}}))
-  await p.route('**/route?*',async route => { await new Promise(resolve => { release = resolve }); await route.continue().catch(()=>{}) })
+  await p.route('**/route?*',async route => { await held; await route.continue().catch(()=>{}) })
   await p.goto('http://127.0.0.1:'+server.address().port)
   await p.waitForSelector('#find:enabled')
   const chosen = async () => [await p.inputValue('#from'), await p.inputValue('#to')]
@@ -310,8 +311,9 @@ test('the place chosen follows what is typed, stays when a filter is cleared, an
   await p.selectOption('#category-from','')
   assert.equal((await chosen())[0], 'desk')
   // Typing drops a route still on its way.
+  const asked = p.waitForRequest('**/route?*')
   await p.tap('#find')
-  while (!release) await p.waitForTimeout(10)
+  await asked
   await p.locator('#search-to').pressSequentially('o')
   release()
   await p.waitForTimeout(200)
@@ -377,7 +379,11 @@ test('a scanned code sets the start the same way offline and from a server', asy
     assert.equal(await p.textContent('#about-from'),'Study spaces · Level 1')
     assert.equal(await p.inputValue('#search-from')+await p.inputValue('#category-from')+await p.textContent('#found-from'),'')
     assert.equal(await p.inputValue('#to'),'terrace')
-    assert.equal(await p.evaluate(() => window.options.hint),0)
+    // The native method on iPhone refuses a call that leaves one of these out.
+    const {hint,cameraDirection,scanOrientation,scanButton,scanText,scanInstructions,...labels} = await p.evaluate(() => window.options)
+    assert.deepEqual([hint,cameraDirection,scanOrientation,scanButton,scanText],[0,1,3,false,' '])
+    assert.match(scanInstructions,/camera/)
+    assert.deepEqual(Object.keys(labels).sort(),['cancelButtonAccessibilityLabel','torchButtonOffAccessibilityLabel','torchButtonOnAccessibilityLabel'])
     const box = await p.locator('#scan').boundingBox()
     assert(box.height >= 44 && box.x + box.width <= 320)
     for (const [next,words] of [['https://elsewhere.example/campus/at/gate2345',/not from this campus/],['plain text',/not from this campus/],
@@ -407,6 +413,68 @@ test('a scanned code sets the start the same way offline and from a server', asy
     if (site === local) assert(asked.some(url => url.endsWith('/anchors')))
     await p.close()
   }
+})
+
+test('a scan gives way to what the visitor does meanwhile, and names a place that is not listed', async t => {
+  const server = testServer(()=>'Library')
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  t.after(()=>server.close())
+  const site = 'http://127.0.0.1:'+server.address().port
+  const browser = await chromium.launch({channel:'chrome'})
+  t.after(()=>browser.close())
+  const p = await browser.newPage({viewport:{width:360,height:760},hasTouch:true})
+  p.setDefaultTimeout(3000)
+  let release, hold = true
+  let held = new Promise(resolve => { release = resolve })
+  await p.route('**/anchors',async route => {
+    if (hold) await held
+    await route.fulfill({json:{version:1,status:'ok',anchors:[{code:'read2345',place:'library'},{code:'gone2345',place:'gone'}]}}).catch(()=>{})
+  })
+  await p.addInitScript(() => {
+    window.calls = 0
+    window.Capacitor = {Plugins:{CapacitorBarcodeScanner:{scanBarcode:() => {
+      window.calls++
+      return new Promise(resolve => { window.finish = code => resolve({ScanResult:location.origin+'/campus/at/'+code}) })
+    }}}}
+  })
+  await p.goto(site)
+  await p.waitForSelector('#find:enabled')
+  // A second tap while the scanner is open does not open it again.
+  await p.tap('#scan')
+  await p.tap('#scan')
+  assert.equal(await p.evaluate(() => window.calls),1)
+  const asked = p.waitForRequest('**/anchors')
+  await p.evaluate(() => window.finish('read2345'))
+  await asked
+  assert.match(await p.textContent('#scanned'),/Checking/)
+  // The visitor chooses a start before the list of codes arrives.
+  await p.selectOption('#from','terrace')
+  assert.equal(await p.textContent('#scanned'),'')
+  release()
+  await p.waitForTimeout(200)
+  assert.deepEqual([await p.inputValue('#from'),await p.textContent('#scanned')],['terrace',''])
+  // Changes to anything else leave the scan alone, as does a search still being typed when the scanner opens.
+  held = new Promise(resolve => { release = resolve })
+  await p.locator('#search-to').pressSequentially('lib')
+  await p.evaluate(() => document.querySelector('#scan').click())
+  assert.equal(await p.evaluate(() => document.activeElement.id),'scan')
+  const again = p.waitForRequest('**/anchors')
+  await p.evaluate(() => window.finish('read2345'))
+  await again
+  await p.tap('#free')
+  await p.fill('#search-to','gate')
+  await p.selectOption('#category-to','outdoors')
+  assert.match(await p.textContent('#scanned'),/Checking/)
+  hold = false
+  release()
+  await p.waitForFunction(() => /^Start set to Library/.test(document.querySelector('#scanned').textContent))
+  assert.deepEqual([await p.inputValue('#from'),await p.inputValue('#to'),await p.isChecked('#free')],['library','gate',true])
+  await p.selectOption('#from','terrace')
+  await p.tap('#scan')
+  assert.equal(await p.evaluate(() => window.calls),3)
+  await p.evaluate(() => window.finish('gone2345'))
+  await p.waitForFunction(() => /not in your list/.test(document.querySelector('#scanned.failed')?.textContent))
+  assert.equal(await p.inputValue('#from'),'terrace')
 })
 
 test('search, refresh, retry and walk using real HTTP', async t => {

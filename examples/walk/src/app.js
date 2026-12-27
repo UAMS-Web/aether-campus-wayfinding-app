@@ -8,7 +8,7 @@ const engine = base ? createServerEngine({base}) : createEngine({endpoint:campus
 const el = selector => document.querySelector(selector)
 const put = (selector, value) => { el(selector).textContent = value }
 const from = el('#from'), to = el('#to'), free = el('#free')
-let guide, route, pending
+let guide, route, pending, scan   // pending and scan stop a request and a scan under way
 const map = createMap(el('#map'), campusMap)
 
 put('#campus', document.querySelector('meta[name="campus-name"]')?.content || campus.name)
@@ -33,7 +33,7 @@ function populate(select, best = false) {
 for (const select of [from,to]) {
   const search = el('#search-'+select.id), status = el('#found-'+select.id)
   const filter = best => {
-    reset()
+    reset(select === to)
     const count = populate(select,best)
     const words = !count ? 'No places match. Try another word or category.' : count === 1 ? '1 place' : count+' places'
     // Written only when it changes, so a screen reader is not given the same count at every key.
@@ -89,32 +89,36 @@ if (base) {
   refresh()
 } else showPlaces(campus.places)
 
-function reset() {
+// Only a change to the start stops a scan under way, since a scan sets nothing else.
+function reset(keepScan = false) {
   pending?.abort()
+  if (!keepScan || !scan) {
+    scan?.abort()
+    scanned('')
+  }
   if (base) put('#find','Show directions →')
   el('#find').disabled = false
   el('#error').hidden = true
   el('#trip').hidden = true
   el('#plan').hidden = false
-  scanned('')
   route = guide = null
   map.clear()
 }
-el('form').onchange = reset
+el('form').onchange = event => reset(!event.target.id.endsWith('from'))
 function scanned(words, failed = false) {
   el('#scanned').classList.toggle('failed',failed)
   put('#scanned',words)
 }
 // The phone's scanner plugin, which a browser does not have. Capacitor puts it here without a bundler.
 const scanner = window.Capacitor?.Plugins?.CapacitorBarcodeScanner
-let scanning = false
 el('#scan').hidden = !scanner
 el('#scan').onclick = async () => {
-  if (scanning) return
-  scanning = true
+  if (scan) return
+  // Leaving a field reports its change now, not when the scanner covers the page.
+  el('#scan').focus()
   reset()
-  pending = new AbortController()
-  const {signal} = pending
+  scan = new AbortController()
+  const {signal} = scan
   try {
     // The native method takes every value; 0 is a QR code, 1 the back camera and 3 any orientation.
     const {ScanResult} = await scanner.scanBarcode({
@@ -126,7 +130,6 @@ el('#scan').onclick = async () => {
     scanned('Checking the code…')
     const id = base ? await engine.placeFromCode(ScanResult,signal) :
       await placeFromCode(ScanResult,{server:campus.endpoint,anchors:async () => campus.anchors})
-    if (signal.aborted) return
     const place = directory.find(p => p.id === id)
     if (!place) throw Error('This code marks a place that is not in your list. Refresh places and scan again.')
     // A search or category left on the start could hide the place.
@@ -143,7 +146,7 @@ el('#scan').onclick = async () => {
       return scanned('The camera is not available to this app. Allow it in your phone’s settings, or choose your start from the list.',true)
     scanned(error.code ? 'The code could not be scanned. Try again, or choose your start from the list.' : error.message,true)
   } finally {
-    scanning = false
+    scan = null
   }
 }
 el('#swap').onclick = () => {

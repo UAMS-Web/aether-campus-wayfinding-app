@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createServerEngine} from '@aether/wayfinding'
-import {androidVersions, iosPlist} from '../native.js'
+import {androidManifest, androidVersions, iosPlist} from '../native.js'
 
 const base = 'https://campus.example/!/aether-campus-wayfinding/'
 const list = [{code:'ab23cd45',place:'gate'},{code:'2e222222',place:'library'}]
@@ -27,7 +27,7 @@ test('a code in use gives its place, without telling the server which code', asy
 test('anything but an address on this server is refused without a request', async () => {
   for (const value of ['https://elsewhere.example/campus/at/ab23cd45','http://campus.example/campus/at/ab23cd45',
     'https://campus.example:8443/campus/at/ab23cd45','https://campus.example@elsewhere.example/campus/at/ab23cd45',
-    'https://campus.example.elsewhere.example/campus/at/ab23cd45','javascript:ab23cd45','ab23cd45','/campus/at/ab23cd45','',undefined]) {
+    'https://campus.example.elsewhere.example/campus/at/ab23cd45','javascript:ab23cd45','blob:https://campus.example/ab23cd45','https://u:p@campus.example/campus/at/ab23cd45','https://u@campus.example/campus/at/ab23cd45','ab23cd45','/campus/at/ab23cd45','',undefined]) {
     const {engine,asked} = client()
     await assert.rejects(engine.placeFromCode(value),{reason:'foreign_code'},String(value))
     assert.deepEqual(asked,[])
@@ -55,6 +55,10 @@ test('the phone projects get what the scanner needs, once', () => {
   assert.equal(androidVersions('ext {\n    minSdkVersion = 24\n    compileSdkVersion = 36\n}'),'ext {\n    minSdkVersion = 26\n    compileSdkVersion = 36\n}')
   assert.equal(androidVersions('minSdkVersion = 28'),'minSdkVersion = 28')
   assert.throws(() => androidVersions('ext {}'))
+  const optional = androidManifest('<manifest>\n    <application>\n    </application>\n</manifest>\n')
+  assert.match(optional,/<\/application>\n    <uses-feature android:name="android.hardware.camera" android:required="false" \/>\n<\/manifest>/)
+  assert.equal(androidManifest(optional),optional)
+  assert.throws(() => androidManifest(''))
   const plist = '<plist version="1.0">\n<dict>\n\t<key>A</key>\n\t<dict>\n\t</dict>\n</dict>\n</plist>\n'
   const changed = iosPlist(plist)
   assert.match(changed,/<\/dict>\n\t<key>NSCameraUsageDescription<\/key>\n\t<string>[^<]+<\/string>\n<\/dict>\n<\/plist>/)

@@ -11,6 +11,14 @@ export function androidVersions(gradle) {
   return Number(found[1]) >= 26 ? gradle : gradle.replace(found[0],'minSdkVersion = 26')
 }
 
+/** Without this, the scanner's camera permission hides the app from Android devices that have no camera. */
+export function androidManifest(manifest) {
+  if (manifest.includes('android.hardware.camera"')) return manifest
+  const end = manifest.lastIndexOf('</manifest>')
+  if (end < 0) throw Error('No manifest in android/app/src/main/AndroidManifest.xml')
+  return manifest.slice(0,end)+'    <uses-feature android:name="android.hardware.camera" android:required="false" />\n'+manifest.slice(end)
+}
+
 /** The words iOS shows when it asks for the camera. Without them the app closes when the scanner opens. */
 export function iosPlist(plist) {
   if (plist.includes('<key>NSCameraUsageDescription</key>')) return plist
@@ -20,7 +28,8 @@ export function iosPlist(plist) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  for (const [path,change] of [['android/variables.gradle',androidVersions],['ios/App/App/Info.plist',iosPlist]]) {
+  for (const [path,change] of [['android/variables.gradle',androidVersions],['android/app/src/main/AndroidManifest.xml',androidManifest],
+    ['ios/App/App/Info.plist',iosPlist]]) {
     const file = new URL(path,import.meta.url)
     if (existsSync(file)) writeFileSync(file,change(readFileSync(file,'utf8')))
   }

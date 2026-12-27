@@ -67,6 +67,12 @@ paths:
       description: >-
         A client matches a scanned code itself and never sends it. A code that
         is retired or never existed is left out.
+      parameters:
+        - name: site
+          in: query
+          description: The handle of the site whose codes to list, on a host with more than one.
+          schema:
+            type: string
       responses:
         '200':
           description: The codes in use, in code order. Empty when there are none.
