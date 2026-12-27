@@ -1,4 +1,21 @@
 # aether-campus-wayfinding-app
 Generic campus wayfinding app engine: a thin client for the aether-campus-wayfinding route contract, with on-device positioning
 
-Try [Aether Walk](examples/walk/README.md) or see the [shared engine](packages/engine/README.md).
+Try [Aether Walk](examples/walk/README.md) or see the [shared engine](packages/engine/README.md), which other apps [install from a release](packages/engine/README.md#install).
+
+## Release the engine
+
+The engine's version and the repository's tag are the same number, and each release has the packed engine attached.
+
+1. In a pull request, set the new `version` in `packages/engine/package.json` and in the install command of its README. `npm test` in `examples/walk` fails while they differ.
+2. Tag the merged commit `v<version>` and push the tag.
+3. Pack it from a new clone of the tag, so that nothing local gets in:
+
+   ```sh
+   git clone --depth 1 --branch v<version> https://github.com/UAMS-Web/aether-campus-wayfinding-app.git engine-release
+   cd engine-release/packages/engine
+   npm pack
+   ```
+
+4. Publish a GitHub release for the tag with the packed `aether-wayfinding-<version>.tgz` attached.
+5. In an empty folder, follow the engine README's install steps and check that it installs that version.

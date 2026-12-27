@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {sections, projection, fitView, zoomView, panView, resizeView, walked, comesNear, closures, spaced, createMap} from '@aether/wayfinding/map'
 import {campus, sampleRequest} from '../src/campus.js'
 import campusMap from '../src/campus-map.js'
@@ -373,4 +374,32 @@ test('the map names all six places and the sample walks follow its paths', async
     assert.deepEqual(points.at(-1), [route.to.lng,route.to.lat])
     assert(sections(route).every(Boolean))
   }
+})
+
+test('without any page CSS every mark has its color, and the engine README lists each class', async () => {
+  const readme = await readFile(new URL('../../../packages/engine/README.md', import.meta.url), 'utf8')
+  const areas = [...campusMap.areas, {label:'Quad', kind:'plaza', ring:[at(300,0), at(320,0), at(320,20)]}]
+  const svg = drawing(), map = createMap(svg, {...campusMap, areas}), drawn = new Set()
+  // Down the stairs in two steps, the second a single point, past a closed path.
+  const trip = {...walk({title:'Library', entrance:'South doors'}, at(0,0), at(80,0), at(180,0), at(180,60)), steps:[{coordinate:0},{coordinate:3}],
+    closures:[{name:'East Ramp', geometry:{type:'LineString', coordinates:[at(80,60), at(180,60)]}}]}
+  const paint = value => value !== undefined && value !== 'none'
+  const check = () => {
+    for (const {name, attributes:a} of svg.nodes) {
+      assert(paint(a.stroke) || paint(a.fill), a.class + ' has no color')
+      if (name === 'text') assert(paint(a.fill), a.class)
+      for (const cls of a.class.split(' ')) drawn.add(cls)
+    }
+  }
+  map.show(trip); check()
+  for (const step of [0,1]) { map.highlight(step); check() }
+  assert.equal(svg.named('map-route')[0].attributes.stroke, '#124c41')
+  // Of two classes on one mark, the more particular one decides.
+  for (const [cls, key, value] of [['map-over','stroke','#ffffff'], ['map-closed-label','fill','#a3141b'], ['map-entrance','fill','#8a3d0c'],
+    ['map-way-label','font-weight','450'], ['map-building','fill','#cdbf9f'], ['map-garden','fill','#b9dba4'], ['map-plaza','fill','#dcd8c8']])
+    assert.equal(svg.named(cls)[0].attributes[key], value, cls)
+  map.show(walk({title:'Library'}, at(5000,0), at(5100,0))); check()
+  assert(drawn.has('map-from') && drawn.has('map-to'))
+  const kinds = areas.map(area => 'map-' + area.kind)
+  for (const cls of drawn) assert(kinds.includes(cls) || readme.includes('`' + cls + '`'), cls + ' is not in the README')
 })

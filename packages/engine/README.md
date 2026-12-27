@@ -1,6 +1,38 @@
 # @aether/wayfinding
 
-A local JavaScript package with no runtime dependencies. It requests walks using the [route contract](../../docs/CONTRACT.md), validates the result and tracks the current instruction. It contains no campus names, native plugins or user interface.
+A JavaScript package with no runtime dependencies. It requests walks using the [route contract](https://github.com/UAMS-Web/aether-campus-wayfinding-app/blob/main/docs/CONTRACT.md), validates the result and tracks the current instruction. It contains no campus names, native plugins or user interface.
+
+## Install
+
+Each release is a file attached to a [GitHub release](https://github.com/UAMS-Web/aether-campus-wayfinding-app/releases) of this repository. Install it by its address, with the version you want in both places. npm 12 installs from an address only where the project allows it, so first add this line to an `.npmrc` file beside your `package.json`, and commit it:
+
+```ini
+allow-remote=root
+```
+
+`root` allows only the addresses in your own `package.json`, not in the packages you install. Then:
+
+```sh
+npm install https://github.com/UAMS-Web/aether-campus-wayfinding-app/releases/download/v0.1.0/aether-wayfinding-0.1.0.tgz
+```
+
+npm writes the address to `package.json`, and the address with a checksum to `package-lock.json`, so every `npm ci` installs that exact file. No account or login is needed.
+
+To update, read the notes of each release since yours, then run the same command with the new version. `npm update` and update pull requests do not find new versions of a package installed this way.
+
+The files are ES modules for a current browser, web view or Node 22. An app without a bundler can copy `index.js` and `map.js` from `node_modules/@aether/wayfinding`; neither imports anything.
+
+### What counts as a breaking change
+
+- An export or a method is removed or renamed, or stops accepting what it accepted.
+- A returned value loses a field, or a field changes meaning.
+- A `RouteError` keeps its cause but changes its `reason`.
+- A class name on the map (below) is removed or renamed.
+- The engine needs a newer response version from the server, or a newer Node or browser.
+
+A new export, option, field or `reason` is not breaking, and neither is a change to a message's wording or to how the map looks. Before 1.0, a breaking change raises the second number (0.1.0 to 0.2.0) and the release notes open with it. A change in the third number only is safe to take.
+
+## Routes
 
 ```js
 import {createEngine, directions} from '@aether/wayfinding'
@@ -13,7 +45,7 @@ guide.next()
 guide.back()
 ```
 
-Supply an absolute route endpoint and a function accepting a URL and fetch options that returns a Response. The default is fetch. Pass an optional AbortSignal as the second argument to route. See the [offline example](../../examples/walk/src/campus.js) for local responses.
+Supply an absolute route endpoint and a function accepting a URL and fetch options that returns a Response. The default is fetch. Pass an optional AbortSignal as the second argument to route. See the [offline example](https://github.com/UAMS-Web/aether-campus-wayfinding-app/blob/main/examples/walk/src/campus.js) for local responses.
 
 ## Map
 
@@ -32,7 +64,16 @@ map.pan(0.25, 0)     // by fractions of the view
 map.clear()
 ```
 
-`campus` is plain data: `origin`, `areas` (`label`, `kind`, `ring`), `ways` (`label`, `kind`, `line`) and `places` (`label`, `kind`, `at`), with positions as `[longitude, latitude]`. See [the sample campus](../../examples/walk/src/campus-map.js). A route that comes within 200 m of none of the campus features is drawn without them. Until the visitor moves the map, a new screen size fits it again. Give the element a width and height in CSS. Each of the route's `closures` is drawn with crosses along a line, a no-entry sign and the word "Closed", and named in the element's `aria-label`; one that cannot be read is left out. `closures(route)` returns the ones the map draws, for showing a key. A step is highlighted from its `coordinate`; without one, nothing is highlighted and the written step still applies.
+`campus` is plain data: `origin`, `areas` (`label`, `kind`, `ring`), `ways` (`label`, `kind`, `line`) and `places` (`label`, `kind`, `at`), with positions as `[longitude, latitude]`. See [the sample campus](https://github.com/UAMS-Web/aether-campus-wayfinding-app/blob/main/examples/walk/src/campus-map.js). A route that comes within 200 m of none of the campus features is drawn without them. Until the visitor moves the map, a new screen size fits it again. Give the element a width, a height and a background that is not white in CSS. Each of the route's `closures` is drawn with crosses along a line, a no-entry sign and the word "Closed", and named in the element's `aria-label`; one that cannot be read is left out. `closures(route)` returns the ones the map draws, for showing a key. A step is highlighted from its `coordinate`; without one, nothing is highlighted and the written step still applies.
+
+The map comes with its own colors. Any CSS rule for one of these classes replaces them, such as `.map-route{stroke:navy}`:
+
+- Campus: `map-area` and `map-<kind>` for each area's `kind`, `map-way`, `map-stairs`, `map-ramp`, `map-fountain`, `map-label`, `map-way-label`
+- Route: `map-casing`, `map-route`, `map-over` (stairs and ramps on the route), `map-start`, `map-end`, `map-letter`, `map-entrance` (the names at both ends), `map-from`, `map-to`
+- Current step: `map-current`, `map-current-dash`, `map-current-point`
+- Closures: `map-closed`, `map-closed-crosses`, `map-closed-icon`, `map-closed-bar`, `map-closed-label`
+
+Some marks have two or three of these classes. A rule for `map-area` reaches every kind of area, one for `map-stairs` or `map-ramp` also reaches `map-over`, and one for `map-label` reaches every name on the map, so add a rule for the more particular class after it where that should differ.
 
 ## Places
 

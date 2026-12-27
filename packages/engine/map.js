@@ -256,8 +256,37 @@ export function resizeView(view, from, to) {
 /** Move the view by fractions of its own size. */
 export const panView = (view, dx, dy) => ({...view, x: view.x + view.w * dx, y: view.y + view.h * dy})
 
+// What each class looks like until a page's CSS says otherwise, which any rule does: these are written as
+// attributes, not styles. Where an element has two of the classes, the later one here wins.
+const COLORS = Object.entries({
+  'map-area': {fill: '#dcd8c8'},
+  'map-building': {fill: '#cdbf9f'},
+  'map-garden': {fill: '#b9dba4'},
+  'map-way': {stroke: '#ffffff'},
+  'map-stairs': {stroke: '#6d6353'},
+  'map-ramp': {stroke: '#36685a'},
+  'map-over': {stroke: '#ffffff'},
+  'map-closed': {stroke: '#ffffff'},
+  'map-closed-crosses': {stroke: '#a3141b'},
+  'map-closed-icon': {fill: '#a3141b', stroke: '#ffffff'},
+  'map-closed-bar': {stroke: '#ffffff'},
+  'map-fountain': {fill: '#8cc7e6', stroke: '#1f6d96'},
+  'map-casing': {stroke: '#ffffff'},
+  'map-route': {stroke: '#124c41'},
+  'map-current': {stroke: '#b2591c'},
+  'map-current-dash': {stroke: '#ffffff'},
+  'map-current-point': {fill: 'none', stroke: '#b2591c'},
+  'map-start': {fill: '#124c41', stroke: '#ffffff'},
+  'map-end': {fill: '#8a3d0c', stroke: '#ffffff'},
+  'map-label': {fill: '#153e36', stroke: '#f7f7ef', 'paint-order': 'stroke', 'font-weight': '650'},
+  'map-way-label': {'font-weight': '450'},
+  'map-closed-label': {fill: '#a3141b', 'font-weight': '800'},
+  'map-letter': {fill: '#ffffff', 'font-weight': '800'},
+  'map-entrance': {fill: '#8a3d0c', 'font-weight': '800'},
+})
+
 /**
- * @param svg an svg element with a size set by CSS
+ * @param svg an svg element with a size and a background set by CSS
  * @param campus {origin, areas: [{label, kind, ring}], ways: [{label, kind, line}], places: [{label, kind, at}]}
  */
 export function createMap(svg, campus) {
@@ -286,7 +315,8 @@ export function createMap(svg, campus) {
   }
 
   function node(name, attributes, text) {
-    const element = document.createElementNS(SVG, name)
+    const element = document.createElementNS(SVG, name), classes = attributes.class.split(' ')
+    for (const [name, colors] of COLORS) if (classes.includes(name)) attributes = {...attributes, ...colors}
     for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value)
     if (text !== undefined) element.textContent = text
     svg.append(element)

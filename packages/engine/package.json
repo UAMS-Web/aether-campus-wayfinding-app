@@ -1,8 +1,11 @@
 {
   "name": "@aether/wayfinding",
   "version": "0.1.0",
+  "description": "Walking routes, places and a campus map for a campus wayfinding app",
+  "repository": {"type": "git", "url": "git+https://github.com/UAMS-Web/aether-campus-wayfinding-app.git", "directory": "packages/engine"},
   "private": true,
   "type": "module",
   "exports": {".": "./index.js", "./map": "./map.js"},
+  "files": ["index.js", "map.js"],
   "license": "MIT"
 }

@@ -241,6 +241,6 @@ One app outside this repository is known to need the engine. Changing the file's
 | Public npm registry | It needs an account and a public name that lasts. |
 | GitHub Packages | Every install needs a login, even though the package is public. |
 
-With a file address, npm offers no version ranges and no update pull requests, so each app moves to a new version on purpose. Look at the npm registry again if another organization starts using the engine; the move changes one line in each app.
+With a file address, npm offers no version ranges and no update pull requests, so each app moves to a new version on purpose. npm 12 also refuses to install from an address unless the project's `.npmrc` allows it (`allow-remote=root`), so each app needs that one line. Look at the npm registry again if another organization starts using the engine; the move changes one line in each app.
 
 The first release is tracked in [#29](https://github.com/UAMS-Web/aether-campus-wayfinding-app/issues/29). It needs no wiki change.
