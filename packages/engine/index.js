@@ -35,6 +35,7 @@
  * @property {string | null} [kind]
  * @property {{slug?: string | null, title?: string | null} | null} [category]
  * @property {string | null} [floor]
+ * @property {string[] | null} [keywords] Other names people search for. Add-on v0.4.0 and earlier do not send it.
  * @property {number | null} [lat]
  * @property {number | null} [lng]
  */
@@ -172,9 +173,9 @@ const fold = value => text(value) ?
     .replace(/[‘’ʼ]/g,"'").replace(/[\u2010-\u2015\u2212]/g,'-').trim().replace(/\s+/g,' ') : ''
 
 /**
- * The places holding every word of `search` in their title, category or floor, and in the category with
+ * The places holding every word of `search` in their title, category, floor or other names, and in the category with
  * the slug `category` when one is given. Matches on the title alone come first; the list's order is kept otherwise.
- * @template {Pick<Place, 'title' | 'category' | 'floor'>} T
+ * @template {Pick<Place, 'title' | 'category' | 'floor' | 'keywords'>} T
  * @param {T[]} places
  * @param {{search?: string, category?: string}} [options]
  * @returns {T[]}
@@ -186,7 +187,8 @@ export function searchPlaces(places, {search = '', category = ''} = {}) {
   for (const place of places) {
     const own = placeCategory(place)
     if (category && own?.slug !== category) continue
-    const title = fold(place.title), fields = [title, fold(own?.title), fold(place.floor)]
+    const names = Array.isArray(place.keywords) ? place.keywords : []
+    const title = fold(place.title), fields = [title, fold(own?.title), fold(place.floor), ...names.map(fold)]
     if (!words.every(word => fields.some(field => field.includes(word)))) continue
     const rank = title.includes(phrase) ? 0 : words.every(word => title.includes(word)) ? 1 :
       fields.some(field => field.includes(phrase)) ? 2 : 3

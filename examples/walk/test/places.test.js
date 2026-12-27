@@ -76,3 +76,28 @@ test('categories are listed once by title, and one with only a slug or a title s
   assert.equal(ids('', 'building'), 'e')
   assert.equal(ids('building'), 'e')
 })
+
+test('a place is found by any of its other names, after places found by title', () => {
+  const named = [
+    {...place('x', 'Outpatient Center', clinic, 'Level 1'), keywords:['OPC', 'Clinique Générale']},
+    {...place('y', 'Parking 3'), keywords:[]},
+    place('z', 'OPC Garage')
+  ]
+  const found = search => searchPlaces(named, {search}).map(p => p.id).join('')
+  assert.equal(found('opc'), 'zx', 'the title match comes first')
+  assert.equal(found('clinique generale'), 'x')
+  assert.equal(found('GÉNÉRALE'), 'x')
+  assert.equal(found('generale level 1'), 'x', 'words may be spread over the fields')
+  assert.equal(searchPlaces(named, {search:'opc', category:'clinic'}).length, 1)
+})
+
+test('other names that are missing or not a list of words are ignored', () => {
+  for (const keywords of [undefined, null, 'garage', {0:'garage'}, 7, [null, 7, {}, ['garage'], '']]) {
+    const one = [{...place('x', 'Parking 3'), keywords}]
+    assert.deepEqual(searchPlaces(one, {search:'garage'}), [], JSON.stringify(keywords))
+    assert.deepEqual(searchPlaces(one, {search:'parking'}), one)
+    assert.deepEqual(searchPlaces(one), one)
+  }
+  const mixed = [{...place('x', 'Parking 3'), keywords:[null, 'Garage']}]
+  assert.deepEqual(searchPlaces(mixed, {search:'garage'}), mixed)
+})
